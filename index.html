@@ -72,67 +72,88 @@
   .step i{font-family:var(--mono);font-style:normal;font-size:10px;letter-spacing:.1em;color:var(--amber);
     border:1px solid rgba(255,200,87,.45);border-radius:999px;padding:3px 7px;flex:none;}
 
-  /* ---------- scan ---------- */
-  #scan{background:#000;}
-  #video{
-    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;
-  }
-  #scan::after{
+  /* ---------- scan (SLAM-style split) ---------- */
+  #scan{background:#0a0a0b;display:flex;flex-direction:column;}
+  .scan-cam{position:relative;flex:0 0 55%;min-height:0;overflow:hidden;background:#000;}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;}
+  #mesh{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;}
+  .scan-cam::after{
     content:"";position:absolute;inset:0;pointer-events:none;
-    background:radial-gradient(120% 90% at 50% 45%, transparent 45%, rgba(0,0,0,.55) 100%);
+    background:
+      radial-gradient(120% 85% at 50% 45%, rgba(0,0,0,.10) 0%, rgba(0,0,0,.34) 70%, rgba(0,0,0,.62) 100%),
+      linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,.66) 100%);
   }
-  .brackets{position:absolute;inset:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);pointer-events:none;}
-  .brackets span{position:absolute;width:22px;height:22px;border:1px solid rgba(255,255,255,.5);}
+  .brackets{position:absolute;inset:9px 11px;pointer-events:none;}
+  .brackets span{position:absolute;width:17px;height:17px;border:1px solid rgba(255,255,255,.4);}
   .brackets span:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;}
   .brackets span:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;}
   .brackets span:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;}
   .brackets span:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;}
 
-  .scan-ui{
-    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
-    padding:calc(env(safe-area-inset-top) + 30px) 22px calc(env(safe-area-inset-bottom) + 26px);
-    pointer-events:none;
+  .scan-hud{
+    position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 13px;
   }
-  .scan-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;}
-  .scan-copy{max-width:60%;}
-  .scan-copy .label{margin-bottom:8px;}
-  .scan-copy h2{margin:0 0 10px;font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;text-shadow:0 1px 18px rgba(0,0,0,.6);}
-  .scan-stats{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:rgba(255,255,255,.55);}
-  .scan-stats b{color:var(--amber);font-weight:500;}
+  .hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .slam-label{
+    font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:rgba(255,255,255,.82);
+    background:rgba(8,8,10,.42);border:1px solid rgba(255,255,255,.2);border-radius:4px;padding:5px 7px;
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+  .mesh-pill{
+    pointer-events:auto;appearance:none;cursor:pointer;border:0;border-radius:999px;
+    font-family:var(--mono);font-size:10px;letter-spacing:.14em;font-weight:700;
+    background:#EFE9D6;color:#141310;padding:8px 13px;box-shadow:0 6px 18px rgba(0,0,0,.4);
+    transition:background .18s,color .18s;
+  }
+  .mesh-pill.off{background:rgba(12,12,14,.55);color:rgba(255,255,255,.72);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.26);}
+  .hud-copy{margin-top:auto;text-shadow:0 2px 18px rgba(0,0,0,.8);}
+  .hud-copy h2{margin:0 0 5px;font-size:19px;line-height:1.28;font-weight:600;letter-spacing:-0.02em;}
+  .hud-copy .hint{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:rgba(255,255,255,.62);}
 
-  .mini-wrap{
-    position:relative;width:104px;height:104px;flex:none;border-radius:14px;overflow:hidden;
-    border:1px solid rgba(255,255,255,.28);background:#0b0b0d;
-    box-shadow:0 8px 30px rgba(0,0,0,.5);
+  .scan-plan{
+    flex:1;min-height:0;display:flex;flex-direction:column;background:#f2efe6;color:#191814;
+    padding-bottom:calc(env(safe-area-inset-bottom) + 8px);
   }
-  #mini{width:100%;height:100%;display:block;}
-  .mini-tag{
-    position:absolute;top:6px;left:7px;font-family:var(--mono);font-size:8px;letter-spacing:.16em;
-    color:#111;background:var(--amber);border-radius:3px;padding:2px 4px;font-weight:700;
+  .plan-head{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px 5px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:#6d6a5f;white-space:nowrap;
   }
-  .mini-wrap canvas.blink{animation:pulse 1.6s ease-in-out infinite;}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
-
-  .scan-bottom{display:flex;align-items:center;gap:18px;pointer-events:auto;}
-  .ring-wrap{position:relative;width:84px;height:84px;flex:none;}
-  .ring-wrap svg{display:block;width:100%;height:100%;}
-  .ring-pct{
-    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    font-family:var(--mono);font-size:15px;letter-spacing:.02em;
+  .plan-head b{color:#191814;font-weight:700;}
+  .map-wrap{
+    position:relative;flex:1;min-height:90px;margin:0 8px;overflow:hidden;
+    border:1px solid #cbc5b3;border-radius:2px;background:#f6f2e6;
   }
-  .ring-pct small{font-size:8px;letter-spacing:.12em;color:var(--dim);margin-top:1px;}
-  .scan-actions{flex:1;display:flex;flex-direction:column;gap:8px;}
-  .scan-actions .btn{width:100%;}
-  .scan-note{font-size:11.5px;color:rgba(255,255,255,.5);text-align:center;}
+  #map{display:block;width:100%;height:100%;}
+  .plan-stats{
+    font-family:var(--mono);font-size:9.5px;line-height:1.5;letter-spacing:.045em;color:#1d1c17;
+    padding:6px 12px 0;
+  }
+  .plan-stats div{display:flex;gap:6px;white-space:nowrap;}
+  .plan-stats .k{color:#514e44;letter-spacing:.1em;}
+  .plan-stats .v{color:#111;font-weight:600;}
+  .plan-stats .u{color:#8b8778;}
+  .plan-note{font-size:9.5px;line-height:1.4;color:#7c7868;padding:4px 12px 0;letter-spacing:-0.01em;}
+  .plan-foot{display:flex;flex-direction:column;gap:5px;padding:7px 12px 0;}
+  .scan-note{font-size:10px;line-height:1.3;color:#847f6f;text-align:center;min-height:13px;}
+  .plan-done{
+    appearance:none;border:1.5px solid #b9b3a1;background:transparent;color:#a9a394;
+    font:inherit;font-size:14.5px;font-weight:700;letter-spacing:.01em;border-radius:9px;
+    padding:11px 18px;width:100%;cursor:pointer;transition:background .18s,color .18s,border-color .18s;
+  }
+  .plan-done:not(:disabled){
+    background:#FFC857;border-color:#FFC857;color:#1a1405;box-shadow:0 6px 18px rgba(180,140,40,.22);
+  }
+  .plan-done:active:not(:disabled){background:#ffd684;}
 
   /* manual mode */
   #manualHint{
-    position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 150px);
-    text-align:center;pointer-events:none;
+    position:absolute;left:0;right:0;bottom:78px;text-align:center;pointer-events:none;
   }
-  #manualHint .arrow{font-size:26px;color:var(--amber);letter-spacing:.3em;margin-bottom:8px;animation:slide 1.4s ease-in-out infinite;}
+  #manualHint .arrow{font-size:24px;color:var(--amber);letter-spacing:.3em;margin-bottom:6px;animation:slide 1.4s ease-in-out infinite;}
   @keyframes slide{0%,100%{transform:translateX(-5px)}50%{transform:translateX(7px)}}
-  #manualHint .m-copy{font-size:14px;color:rgba(255,255,255,.85);text-shadow:0 1px 14px rgba(0,0,0,.8);}
+  #manualHint .m-copy{font-size:13.5px;color:rgba(255,255,255,.88);text-shadow:0 1px 14px rgba(0,0,0,.85);}
 
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s ease;z-index:60;}
 
@@ -251,7 +272,7 @@
 <section id="intro" class="screen">
   <div class="brand">
     <span class="brand-dot"></span>
-    <span class="mono" style="color:rgba(255,255,255,.6)">ROOM CAPTURE / v2</span>
+    <span class="mono" style="color:rgba(255,255,255,.6)">ROOM CAPTURE / v3</span>
   </div>
 
   <div class="intro-mid">
@@ -282,19 +303,18 @@
 
 <!-- scan -->
 <section id="scan" class="screen" hidden>
-  <video id="video" playsinline muted autoplay></video>
-  <div class="brackets"><span></span><span></span><span></span><span></span></div>
+  <div class="scan-cam">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="mesh"></canvas>
 
-  <div class="scan-ui">
-    <div class="scan-top">
-      <div class="scan-copy">
-        <div class="label mono" id="scanLabel">SCAN / LIVE</div>
-        <h2 id="scanTitle">천천히 한 바퀴<br>돌아 주세요</h2>
-        <div class="scan-stats" id="scanStats">YAW <b>0°</b> · FRAMES <b>0</b></div>
+    <div class="scan-hud">
+      <div class="hud-top">
+        <span class="slam-label" id="slamLabel">SLAM · SIM</span>
+        <button id="meshBtn" class="mesh-pill" aria-pressed="true">MESH ON</button>
       </div>
-      <div class="mini-wrap">
-        <canvas id="mini"></canvas>
-        <span class="mini-tag">LIVE</span>
+      <div class="hud-copy">
+        <h2 id="scanTitle">천천히 한 바퀴<br>돌아 주세요</h2>
+        <div class="hint">SIM · 실제 측정 아님</div>
       </div>
     </div>
 
@@ -302,21 +322,24 @@
       <div class="arrow">→</div>
       <div class="m-copy" id="manualCopy">오른쪽으로 30° 돌아서 촬영하세요</div>
     </div>
+  </div>
 
-    <div class="scan-bottom">
-      <div class="ring-wrap">
-        <svg viewBox="0 0 84 84">
-          <circle cx="42" cy="42" r="37" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
-          <circle id="ring" cx="42" cy="42" r="37" fill="none" stroke="#FFC857" stroke-width="2"
-                  stroke-linecap="round" stroke-dasharray="232.5" stroke-dashoffset="232.5"
-                  transform="rotate(-90 42 42)"/>
-        </svg>
-        <div class="ring-pct"><span id="pct">0</span><small>%</small></div>
-      </div>
-      <div class="scan-actions">
-        <button id="doneBtn" class="btn amber" disabled>여기까지</button>
-        <div class="scan-note" id="scanNote">3프레임부터 둘러볼 수 있어요</div>
-      </div>
+  <div class="scan-plan">
+    <div class="plan-head">
+      <span>FLOOR PLAN <b>· SIM</b></span>
+      <span>SCAN <b><span id="pct">0</span>%</b></span>
+    </div>
+    <div class="map-wrap"><canvas id="map"></canvas></div>
+    <div class="plan-stats">
+      <div><span class="k">LOOP ERROR</span><span class="v">—</span><span class="u">(set start)</span></div>
+      <div><span class="k">WALKED</span><span class="v" id="stWalk">0.0 m</span><span class="u" id="stSteps">0 steps</span></div>
+      <div><span class="k">CELLS</span><span class="v" id="stCells">0</span><span class="u">·</span><span class="k">FRAMES</span><span class="v" id="stFrames">0</span></div>
+      <div><span class="k">MESH</span><span class="v" id="stMesh">0 anchors</span><span class="u" id="stMs">· 0 ms</span></div>
+    </div>
+    <div class="plan-note">연출용 시뮬레이션이에요 — 실제 측정이 아니에요.</div>
+    <div class="plan-foot">
+      <div class="scan-note" id="scanNote">3프레임부터 둘러볼 수 있어요</div>
+      <button id="doneBtn" class="plan-done" disabled>여기까지</button>
     </div>
   </div>
 </section>
@@ -435,9 +458,10 @@
 
   const $ = id => document.getElementById(id);
   const introEl=$('intro'), scanEl=$('scan'), viewerEl=$('viewer'), errEl=$('err');
-  const video=$('video'), miniCv=$('mini'), sceneCv=$('scene');
-  const ringEl=$('ring'), pctEl=$('pct'), statsEl=$('scanStats'), titleEl=$('scanTitle');
+  const video=$('video'), sceneCv=$('scene');
+  const pctEl=$('pct'), titleEl=$('scanTitle');
   const doneBtn=$('doneBtn'), noteEl=$('scanNote'), manualHint=$('manualHint'), manualCopy=$('manualCopy');
+  const meshBtn=$('meshBtn'), meshCanvas=$('mesh');
   const gyroBtn=$('gyroBtn'), viewerMeta=$('viewerMeta'), viewerHint=$('viewerHint');
   const flashEl=$('flash'), sheetEl=$('sheet');
 
@@ -652,9 +676,68 @@
   let scanning=false;
   let wakeLock=null;
 
-  let miniView=null, mainView=null;
+  let mainView=null;
   let viewYaw=0, viewPitch=0, viewFov=68;
   let gyroOn=false, gyroData=null, yawOffset=0, pitchOffset=0;
+
+  /* ---------------- SLAM-style simulation state (연출) ----------------
+     72개 5° 방향 빈 = '관측 구간'. 걸음 추정으로 위치를 아주 조금 옮긴다.
+     실제 SLAM/측정이 아니라 참고 릴스와 같은 느낌을 내는 연출이다. */
+  const NBIN=72;
+  const SLAM={
+    bins:new Uint8Array(NBIN), binCount:0,
+    steps:0, dist:0, x:0, z:0,
+    meshOn:true, path:[[0,0]]
+  };
+  function markObserved(yawDeg, spreadBins){
+    const sp=spreadBins|0;
+    for(let k=-sp;k<=sp;k++){
+      const idx=((Math.floor((((yawDeg+k*5)%360+360)%360)/5)%NBIN)+NBIN)%NBIN;
+      if(!SLAM.bins[idx]){ SLAM.bins[idx]=1; SLAM.binCount++; }
+    }
+  }
+  let stepLp=1, lastPeakT=0;
+  function onMotion(e){
+    if(mode!=='scan' || !scanning) return;
+    const a=e.accelerationIncludingGravity||e.acceleration;
+    if(!a) return;
+    const mag=Math.hypot(a.x||0,a.y||0,a.z||0)/9.80665;
+    if(!isFinite(mag)||mag<=0) return;
+    stepLp=stepLp*0.72+mag*0.28;
+    const hp=mag-stepLp;
+    const t=performance.now();
+    if(hp>0.14 && t-lastPeakT>250 && mag>1.02){
+      lastPeakT=t;
+      SLAM.steps++; SLAM.dist+=0.62;
+      const yr=(heading0===null?0:curYaw)*D2R;
+      SLAM.x=clamp(SLAM.x+Math.sin(yr)*0.62,-1.2,1.2);
+      SLAM.z=clamp(SLAM.z+Math.cos(yr)*0.62,-0.4,3.2);
+      const last=SLAM.path[SLAM.path.length-1];
+      if(Math.hypot(SLAM.x-last[0],SLAM.z-last[1])>0.15) SLAM.path.push([SLAM.x,SLAM.z]);
+      buzz(6);
+    }
+  }
+  function beginMotionEvents(){
+    let attached=false;
+    const attach=(ok)=>{
+      if(!ok||attached) return;
+      attached=true;
+      window.addEventListener('devicemotion',onMotion,true);
+    };
+    try{
+      if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
+        DeviceMotionEvent.requestPermission().then(r=>attach(r==='granted')).catch(()=>attach(false));
+      }else if(typeof DeviceMotionEvent!=='undefined'){
+        attach(true);
+      }
+    }catch(err){ attach(false); }
+  }
+  function resetSlam(){
+    SLAM.bins.fill(0); SLAM.binCount=0;
+    SLAM.steps=0; SLAM.dist=0; SLAM.x=0; SLAM.z=0; SLAM.path=[[0,0]];
+    stepLp=1; lastPeakT=0;
+    if(window.__slamReset) window.__slamReset();
+  }
 
   function setMode(m){
     mode=m;
@@ -763,6 +846,7 @@
     if(mode!=='scan') return;
     if(heading0===null){
       heading0=h; lastHeading=h; curYaw=0; curPitch=pitch;
+      markObserved(0,1);
       requestCapture();
       return;
     }
@@ -774,6 +858,7 @@
       curYaw=wrap180(h-heading0);
     }
     curPitch=pitch;
+    if(mode==='scan') markObserved(curYaw,1);
     updateScanProgress();
   }
 
@@ -787,6 +872,7 @@
     titleEl.innerHTML='천천히 한 바퀴<br>돌아 주세요';
     noteEl.textContent='3프레임부터 둘러볼 수 있어요';
     manualHint.hidden=true;
+    resetSlam();
     updateScanUI();
   }
 
@@ -794,16 +880,12 @@
     if(manualMode) return;
     progress=clamp(traveled/360*100,0,100);
     updateScanUI();
-    if(progress>=100){ finishScan(); }
+    if(progress>=99.9){ finishScan(); }
   }
 
   function updateScanUI(){
     const p=manualMode ? (frames/MANUAL_STEPS*100) : progress;
-    const pct=Math.round(p);
-    pctEl.textContent=String(pct);
-    const C=2*Math.PI*37;
-    ringEl.setAttribute('stroke-dashoffset', String(C*(1-clamp(p,0,100)/100)));
-    statsEl.innerHTML='YAW <b>'+Math.round(((heading0===null?0:heading)+360)%360)+'°</b> · FRAMES <b>'+frames+'</b>';
+    pctEl.textContent=String(Math.round(clamp(p,0,100)));
     if(frames>=3 && doneBtn.disabled){ doneBtn.disabled=false; noteEl.textContent='다 둘러봤으면 여기를 눌러 주세요'; }
     if(manualMode){
       doneBtn.textContent = (frames>=MANUAL_STEPS?'둘러보기':(frames===0?'촬영 시작':'다음 각도 촬영'));
@@ -867,7 +949,7 @@
   }
 
   function autoCaptureTick(){
-    if(mode!=='scan'||manualMode||!frames) return;
+    if(mode!=='scan'||manualMode) return;
     if(frames>=MAX_FRAMES) return;
     const now=performance.now();
     if(now-lastCaptureT<MIN_FRAME_GAP) return;
@@ -879,6 +961,7 @@
     if(frames>=MANUAL_STEPS) { finishScan(); return; }
     curYaw=frames*MANUAL_STEP_DEG;
     curPitch=0;
+    markObserved(curYaw,5);
     const now=performance.now();
     lastCaptureT=now-MIN_FRAME_GAP;   // 수동은 간격 무시
     requestCapture();
@@ -886,18 +969,9 @@
   }
 
   /* ---------------- loops while scanning ---------------- */
-  let miniLast=0;
   function scanLoop(t){
     if(mode!=='scan') return;
     autoCaptureTick();
-    if(!miniView && miniCv.clientWidth){ try{ miniView=new SphereView(miniCv); }catch(e){ miniView=null; } }
-    if(miniView){
-      if(eqDirty){ miniView.upload(eqCanvas); eqDirty=false; }
-      if(t-miniLast>55){
-        miniLast=t;
-        miniView.render(curYaw+Math.sin(t/2600)*0.45, clamp(curPitch*0.45,-0.5,0.5), 80);
-      }
-    }
     requestAnimationFrame(scanLoop);
   }
 
@@ -1080,6 +1154,7 @@
     manualHint.hidden=true;
 
     const motionP=beginMotion();
+    beginMotionEvents();
     const camP=beginCamera();
 
     let camOk=false;
@@ -1091,6 +1166,7 @@
     haveMotion=motionOk;
 
     if(!motionOk){ startManual(); }
+    if(!manualMode && frames===0) requestCapture();   // 카메라 준비 전에 자이로 이벤트가 먼저 와도 첫 컷은 남긴다
 
     scanning=true;
     requestAnimationFrame(scanLoop);
@@ -1158,8 +1234,18 @@
   // 수동 모드: 화면 탭으로도 촬영
   scanEl.addEventListener('click',e=>{
     if(!manualMode||mode!=='scan') return;
-    if(e.target.closest('#doneBtn')) return;
+    if(e.target.closest('#doneBtn,#meshBtn')) return;
     manualCapture();
+  });
+
+  // MESH ON/OFF 알약
+  meshBtn.addEventListener('click',()=>{
+    SLAM.meshOn=!SLAM.meshOn;
+    meshBtn.textContent=SLAM.meshOn?'MESH ON':'MESH OFF';
+    meshBtn.classList.toggle('off',!SLAM.meshOn);
+    meshBtn.setAttribute('aria-pressed',SLAM.meshOn?'true':'false');
+    if(!SLAM.meshOn) meshCanvas.style.visibility='hidden';
+    buzz(8);
   });
   $('retakeBtn').addEventListener('click',()=>{
     stopCamera();
@@ -1183,7 +1269,20 @@
     reset:resetPanorama,
     paint:(img,w,h,yaw,pitch)=>{ projectFrame(img,w,h,yaw,pitch); eqCtx.putImageData(eqData,0,0); eqDirty=true; },
     setFrames:n=>{ frames=n; updateScanUI(); },
-    enterViewer:enterViewer
+    enterViewer:enterViewer,
+    slam:()=>({bins:Array.from(SLAM.bins),binCount:SLAM.binCount,steps:SLAM.steps,dist:SLAM.dist,x:SLAM.x,z:SLAM.z,meshOn:SLAM.meshOn,path:SLAM.path.slice()}),
+    slamFill:()=>{ SLAM.bins.fill(1); SLAM.binCount=NBIN; },
+    slamWalk:(n)=>{ for(let i=0;i<(n||1);i++){ SLAM.steps++; SLAM.dist+=0.62; const yr=(heading0===null?0:curYaw)*D2R; SLAM.x=Math.max(-1.2,Math.min(1.2,SLAM.x+Math.sin(yr)*0.62)); SLAM.z=Math.max(-0.4,Math.min(3.2,SLAM.z+Math.cos(yr)*0.62)); const last=SLAM.path[SLAM.path.length-1]; if(Math.hypot(SLAM.x-last[0],SLAM.z-last[1])>0.15) SLAM.path.push([SLAM.x,SLAM.z]); } }
+  };
+
+  // 연출 레이어(three.js 모듈)가 읽는 상태
+  window.__slam={
+    get:()=>({
+      mode, frames, curYaw, curPitch,
+      manualMode:!!manualMode, meshOn:SLAM.meshOn, motionOK:haveMotion,
+      bins:SLAM.bins, binCount:SLAM.binCount,
+      steps:SLAM.steps, dist:SLAM.dist, x:SLAM.x, z:SLAM.z, path:SLAM.path
+    })
   };
 
   // 첫 화면 준비
@@ -1589,6 +1688,413 @@ window.__m = {
   }),
   close: closeModel
 };
+</script>
+<script type="module">
+/* roomify — SLAM 스타일 연출 레이어: 가짜 메시 오버레이(three.js) + 픽셀 미니맵.
+   실제 SLAM/측정이 아니라 참고 릴스와 같은 화면 느낌을 내는 연출이다. */
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const meshCv = $('mesh'), mapCv = $('map');
+const stWalk = $('stWalk'), stSteps = $('stSteps'), stCells = $('stCells'),
+      stFrames = $('stFrames'), stMesh = $('stMesh'), stMs = $('stMs'), slamLabel = $('slamLabel');
+
+const state = () => (window.__slam ? window.__slam.get() : null);
+const DEG = Math.PI / 180;
+
+/* ================================================================ 가짜 메시 */
+const ROOM = { x0: -1.6, x1: 1.6, z0: -0.8, z1: 3.6, floor: -1.5, ceil: 0.95 };
+const CELL = 0.22;
+const NBIN = 72;
+
+let renderer = null, scene = null, cam = null, lines = null, geo = null;
+let baseCol = null, binIdx = null, meshCol = null, fade = null;
+let meshW = 0, meshH = 0, meshOK = false, lastMeshT = 0, meshMs = 0;
+
+function colorAtY(y) {
+  const t = Math.min(1, Math.max(0, (y - ROOM.floor) / (ROOM.ceil - ROOM.floor)));
+  const S = [
+    [0.00, [0.42, 1.00, 0.42]],   // 바닥 초록
+    [0.20, [0.30, 0.85, 1.00]],   // 시안
+    [0.45, [0.24, 0.36, 1.00]],   // 파랑
+    [0.70, [1.00, 0.37, 0.64]],   // 마젠타
+    [1.00, [1.00, 0.30, 0.24]]    // 레드
+  ];
+  for (let i = 0; i < S.length - 1; i++) {
+    const a = S[i], b = S[i + 1];
+    if (t <= b[0]) {
+      const k = (t - a[0]) / (b[0] - a[0] || 1);
+      return [a[1][0] + (b[1][0] - a[1][0]) * k,
+              a[1][1] + (b[1][1] - a[1][1]) * k,
+              a[1][2] + (b[1][2] - a[1][2]) * k];
+    }
+  }
+  return S[S.length - 1][1];
+}
+const binOfAngle = deg => ((Math.floor((((deg % 360) + 360) % 360) / 5) % NBIN) + NBIN) % NBIN;
+
+function buildMeshData() {
+  const pos = [], bins = [];
+  const hx = ROOM.x1, z0 = ROOM.z0, z1 = ROOM.z1, yf = ROOM.floor, yc = ROOM.ceil;
+  const nx = Math.round((ROOM.x1 - ROOM.x0) / CELL);
+  const nz = Math.round((z1 - z0) / CELL);
+  const ny = Math.round((yc - yf) / CELL);
+  const seg = (x1, y1, z1v, x2, y2, z2v) => {
+    pos.push(x1, y1, z1v, x2, y2, z2v);
+    const b = binOfAngle(Math.atan2((x1 + x2) / 2, (z1v + z2v) / 2) / DEG);
+    bins.push(b, b);
+  };
+  // 바닥 · 천장
+  for (const y of [yf, yc]) {
+    for (let i = 0; i <= nx; i++) {
+      const x = ROOM.x0 + i * CELL;
+      for (let j = 0; j < nz; j++) seg(x, y, z0 + j * CELL, x, y, z0 + (j + 1) * CELL);
+    }
+    for (let j = 0; j <= nz; j++) {
+      const z = z0 + j * CELL;
+      for (let i = 0; i < nx; i++) seg(ROOM.x0 + i * CELL, y, z, ROOM.x0 + (i + 1) * CELL, y, z);
+    }
+  }
+  // 벽 4면
+  for (const z of [z0, z1]) {
+    for (let i = 0; i <= nx; i++) {
+      const x = ROOM.x0 + i * CELL;
+      for (let k = 0; k < ny; k++) seg(x, yf + k * CELL, z, x, yf + (k + 1) * CELL, z);
+    }
+    for (let k = 0; k <= ny; k++) {
+      const y = yf + k * CELL;
+      for (let i = 0; i < nx; i++) seg(ROOM.x0 + i * CELL, y, z, ROOM.x0 + (i + 1) * CELL, y, z);
+    }
+  }
+  for (const x of [ROOM.x0, ROOM.x1]) {
+    for (let j = 0; j <= nz; j++) {
+      const z = z0 + j * CELL;
+      for (let k = 0; k < ny; k++) seg(x, yf + k * CELL, z, x, yf + (k + 1) * CELL, z);
+    }
+    for (let k = 0; k <= ny; k++) {
+      const y = yf + k * CELL;
+      for (let j = 0; j < nz; j++) seg(x, y, z0 + j * CELL, x, y, z0 + (j + 1) * CELL);
+    }
+  }
+  return { pos: new Float32Array(pos), bins: bins };
+}
+
+function recolor() {
+  if (!geo) return;
+  const n = meshCol.length / 3;
+  for (let i = 0; i < n; i++) {
+    const f = 0.05 + 0.95 * fade[binIdx[i]];
+    meshCol[i * 3] = baseCol[i * 3] * f;
+    meshCol[i * 3 + 1] = baseCol[i * 3 + 1] * f;
+    meshCol[i * 3 + 2] = baseCol[i * 3 + 2] * f;
+  }
+  geo.attributes.color.needsUpdate = true;
+}
+
+function layoutMesh() {
+  if (!meshOK) return;
+  const w = Math.max(1, meshCv.clientWidth), h = Math.max(1, meshCv.clientHeight);
+  if (w === meshW && h === meshH) return;
+  meshW = w; meshH = h;
+  renderer.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+  meshCanvasSize();
+}
+
+function meshCanvasSize() {
+  // setSize(w,h,false) 이후 CSS 크기는 그대로 두고 드로잉 버퍼만 맞춘다
+  if (!renderer) return;
+  meshCv.style.width = '100%';
+  meshCv.style.height = '100%';
+}
+
+function initMesh() {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: meshCv, alpha: true, antialias: false, powerPreference: 'high-performance' });
+  } catch (e) { console.warn('mesh overlay unavailable', e); return; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setClearColor(0x000000, 0);
+
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
+  cam.rotation.order = 'YXZ';
+
+  const built = buildMeshData();
+  const pos = built.pos;
+  binIdx = built.bins;
+  const n = pos.length / 3;
+  baseCol = new Float32Array(pos.length);
+  meshCol = new Float32Array(pos.length);
+  for (let i = 0; i < n; i++) {
+    const c = colorAtY(pos[i * 3 + 1]);
+    const j = 0.78 + 0.22 * Math.random();
+    baseCol[i * 3] = c[0] * j;
+    baseCol[i * 3 + 1] = c[1] * j;
+    baseCol[i * 3 + 2] = c[2] * j;
+  }
+  fade = new Float32Array(NBIN);
+
+  geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(meshCol, 3));
+  const mat = new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  lines = new THREE.LineSegments(geo, mat);
+  lines.frustumCulled = false;
+  scene.add(lines);
+  meshOK = true;
+  recolor();
+}
+
+function renderMesh(t, st) {
+  if (!meshOK || !st) return;
+  if (!st.meshOn || st.mode !== 'scan') { meshCv.style.visibility = 'hidden'; return; }
+  meshCv.style.visibility = 'visible';
+  layoutMesh();
+
+  const dt = Math.min(0.1, Math.max(0, (t - (lastMeshT || t)) / 1000));
+  lastMeshT = t;
+  let changed = false;
+  for (let i = 0; i < NBIN; i++) {
+    const target = st.bins[i] ? 1 : 0;
+    if (Math.abs(fade[i] - target) > 0.004) {
+      fade[i] += (target - fade[i]) * Math.min(1, dt * 5);
+      changed = true;
+    }
+  }
+  if (changed) recolor();
+
+  lines.material.opacity = 0.70 + 0.10 * (0.5 + 0.5 * Math.sin(t * 0.009) + 0.5 * Math.sin(t * 0.0237));
+
+  cam.position.set(st.x, 0, st.z);
+  cam.rotation.set(
+    Math.max(-1.2, Math.min(1.2, (st.curPitch || 0) * DEG)),
+    Math.PI + (st.curYaw || 0) * DEG,
+    0
+  );
+  const t0 = performance.now();
+  renderer.render(scene, cam);
+  meshMs = meshMs * 0.85 + (performance.now() - t0) * 0.15;
+}
+
+/* ================================================================ 픽셀 미니맵 */
+const MC = 0.05;                                        // 5cm 셀
+const gw = Math.round((ROOM.x1 - ROOM.x0) / MC);        // 82
+const gh = Math.round((ROOM.z1 - ROOM.z0) / MC);        // 60
+const cellCv = document.createElement('canvas');
+cellCv.width = gw; cellCv.height = gh;
+const cellCtx = cellCv.getContext('2d');
+const cellImg = cellCtx.createImageData(gw, gh);
+const mask = new Uint8Array(gw * gh);                   // 0 없음 / 1 관측 / 2 벽
+let lastCells = 0;
+
+const inRoom = (x, z) => x >= ROOM.x0 && x <= ROOM.x1 && z >= ROOM.z0 && z <= ROOM.z1;
+function cellIdx(x, z) {
+  const cx = Math.floor((x - ROOM.x0) / MC), cz = Math.floor((z - ROOM.z0) / MC);
+  if (cx < 0 || cz < 0 || cx >= gw || cz >= gh) return -1;
+  return cz * gw + cx;
+}
+
+function wallDist(x, z, a) {
+  const dx = Math.sin(a), dz = Math.cos(a);
+  let best = Infinity;
+  if (dx > 1e-6) best = Math.min(best, (ROOM.x1 - x) / dx);
+  else if (dx < -1e-6) best = Math.min(best, (ROOM.x0 - x) / dx);
+  if (dz > 1e-6) best = Math.min(best, (ROOM.z1 - z) / dz);
+  else if (dz < -1e-6) best = Math.min(best, (ROOM.z0 - z) / dz);
+  return Math.max(0, best);
+}
+
+function castRays(st) {
+  mask.fill(0);
+  const cx = [0, 0, 0, 0], cz = [0, 0, 0, 0];
+  // 관측된 방향 빈 안쪽을 셀 단위로 채운다 (레이 사이 틈 없이)
+  for (let iz = 0; iz < gh; iz++) {
+    for (let ix = 0; ix < gw; ix++) {
+      const x = ROOM.x0 + (ix + 0.5) * MC, z = ROOM.z0 + (iz + 0.5) * MC;
+      const dx = x - st.x, dz = z - st.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1e-6) { mask[iz * gw + ix] = 1; continue; }
+      const a = Math.atan2(dx, dz);
+      if (!st.bins[binOfAngle(a / DEG)]) continue;
+      if (d <= wallDist(st.x, st.z, a) + 0.02) mask[iz * gw + ix] = 1;
+    }
+  }
+  // 벽: 방 경계 셀 중 그 방향이 관측된 곳 + 한 칸 안쪽
+  const border = (ix, iz) => {
+    if (ix < 0 || iz < 0 || ix >= gw || iz >= gh) return;
+    const x = ROOM.x0 + (ix + 0.5) * MC, z = ROOM.z0 + (iz + 0.5) * MC;
+    const a = Math.atan2(x - st.x, z - st.z);
+    if (!st.bins[binOfAngle(a / DEG)]) return;
+    mask[iz * gw + ix] = 2;
+    const izin = iz === 0 ? 1 : (iz === gh - 1 ? gh - 2 : iz);
+    const ixin = ix === 0 ? 1 : (ix === gw - 1 ? gw - 2 : ix);
+    if (mask[izin * gw + ixin] === 1) mask[izin * gw + ixin] = 2;
+  };
+  for (let ix = 0; ix < gw; ix++) { border(ix, 0); border(ix, gh - 1); }
+  for (let iz = 0; iz < gh; iz++) { border(0, iz); border(gw - 1, iz); }
+
+  const d = cellImg.data;
+  let cells = 0;
+  for (let i = 0; i < mask.length; i++) {
+    const v = mask[i], o = i * 4;
+    if (v === 0) { d[o + 3] = 0; continue; }
+    if (v === 1) { d[o] = 253; d[o + 1] = 250; d[o + 2] = 240; cells++; }
+    else { d[o] = 26; d[o + 1] = 25; d[o + 2] = 21; }
+    d[o + 3] = 255;
+  }
+  cellCtx.putImageData(cellImg, 0, 0);
+  lastCells = cells;
+  return cells;
+}
+
+function drawMap(st) {
+  const cssW = mapCv.clientWidth, cssH = mapCv.clientHeight;
+  if (!cssW || !cssH) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const bw = Math.round(cssW * dpr), bh = Math.round(cssH * dpr);
+  if (mapCv.width !== bw || mapCv.height !== bh) { mapCv.width = bw; mapCv.height = bh; }
+  const ctx = mapCv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  // 종이 + 그래프 용지
+  ctx.fillStyle = '#f6f2e6';
+  ctx.fillRect(0, 0, cssW, cssH);
+  const s = Math.min(cssW / ((ROOM.x1 - ROOM.x0) + 1.2), cssH / ((ROOM.z1 - ROOM.z0) + 0.7));
+  const ox = cssW / 2, oy = cssH / 2 + ((ROOM.z0 + ROOM.z1) / 2) * s;
+  const X = x => ox + x * s, Y = z => oy - z * s;
+
+  ctx.strokeStyle = 'rgba(72,64,48,.13)';
+  ctx.lineWidth = 1;
+  const g = 0.5 * s;
+  for (let x = ox % g; x < cssW; x += g) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cssH); ctx.stroke(); }
+  for (let y = oy % g; y < cssH; y += g) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke(); }
+
+  // 관측 셀(종이 흰 영역) + 벽 픽셀
+  const rx = X(ROOM.x0), ry = Y(ROOM.z1), rw = (ROOM.x1 - ROOM.x0) * s, rh = (ROOM.z1 - ROOM.z0) * s;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cellCv, rx, ry, rw, rh);
+  ctx.imageSmoothingEnabled = true;
+
+  // 시작점
+  ctx.fillStyle = 'rgba(24,22,16,.5)';
+  ctx.beginPath(); ctx.arc(X(0), Y(0), 2.6, 0, 6.3); ctx.fill();
+
+  // 경로
+  if (st.path && st.path.length > 1) {
+    ctx.strokeStyle = '#d21f1f';
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < st.path.length; i++) {
+      const p = st.path[i];
+      if (i) ctx.lineTo(X(p[0]), Y(p[1])); else ctx.moveTo(X(p[0]), Y(p[1]));
+    }
+    ctx.stroke();
+  }
+
+  // 현재 위치 · 방향 화살표
+  const px = X(st.x), py = Y(st.z);
+  const a = (st.curYaw || 0) * DEG;
+  const fx = Math.sin(a), fz = Math.cos(a);
+  const sx = fx, sy = -fz;                              // screen forward
+  const L = 13, Wd = 6;
+  ctx.beginPath();
+  ctx.moveTo(px + sx * L, py + sy * L);
+  ctx.lineTo(px - sx * 4 + fz * Wd, py - sy * 4 + fx * Wd);
+  ctx.lineTo(px - sx * 4 - fz * Wd, py - sy * 4 - fx * Wd);
+  ctx.closePath();
+  ctx.fillStyle = '#e01f1f';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(24,10,10,.72)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // 축척 1 m
+  const bx = 10, by = cssH - 11, bl = s;
+  ctx.strokeStyle = '#1b1a15';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(bx, by); ctx.lineTo(bx + bl, by);
+  ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by + 1);
+  ctx.moveTo(bx + bl, by - 4); ctx.lineTo(bx + bl, by + 1);
+  ctx.stroke();
+  ctx.fillStyle = '#1b1a15';
+  ctx.font = '9px ui-monospace,SFMono-Regular,Menlo,monospace';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('1 m', bx + bl + 6, by + 1);
+}
+
+function updatePlan(st) {
+  const cells = castRays(st);
+  drawMap(st);
+  if (stFrames) stFrames.textContent = String(st.frames);
+  if (stWalk) stWalk.textContent = st.dist.toFixed(1) + ' m';
+  if (stSteps) stSteps.textContent = st.steps + ' steps';
+  if (stCells) stCells.textContent = String(cells);
+  if (stMesh) stMesh.textContent = st.binCount + ' anchors';
+  if (stMs) stMs.textContent = '· ' + Math.round(meshMs) + ' ms';
+  if (slamLabel) slamLabel.textContent = st.motionOK ? 'SLAM · SIM' : 'SLAM · SIM (고정)';
+}
+
+/* ================================================================ loop */
+let lastPlanT = 0;
+let tickErr = false, tickN = 0, lastTickT = 0;
+function tick(t) {
+  tickN++; lastTickT = t;
+  requestAnimationFrame(tick);
+  try {
+    const st = state();
+    if (!st || st.mode !== 'scan' || document.hidden) return;
+    renderMesh(t, st);
+    if (t - lastPlanT > 110) { lastPlanT = t; updatePlan(st); }
+  } catch (e) {
+    if (!tickErr) { tickErr = true; console.warn('slam layer tick', e && e.message); }
+  }
+}
+
+window.__slamReset = () => {
+  if (fade) fade.fill(0);
+  mask.fill(0);
+  cellImg.data.fill(0);
+  cellCtx.putImageData(cellImg, 0, 0);
+  meshCv.style.visibility = 'visible';
+  lastPlanT = 0;
+  meshMs = 0;
+  recolor();
+};
+
+// 테스트 훅
+window.__slamLayer = {
+  state: () => {
+    const st = state();
+    return st ? { mode: st.mode, cells: lastCells, binCount: st.binCount, fade: Array.from(fade || []), ms: Math.round(meshMs), meshOK } : null;
+  },
+  debug: () => ({ ticks: tickN, lastTickT: Math.round(lastTickT), hidden: document.hidden, meshOK, meshVis: meshCv.style.visibility, cam: cam ? cam.position.toArray() : null, segs: geo ? geo.attributes.position.count / 2 : 0, drawn: lines && lines.visible, size: meshCv.width + 'x' + meshCv.height, op: lines ? +lines.material.opacity.toFixed(2) : null, fadeMax: fade ? Math.max.apply(null, Array.from(fade)) : null }),
+  paint: (on) => { if (renderer) renderer.setClearColor(0xff0000, on ? 1 : 0); },
+  maskAscii: () => {
+    const out = [];
+    for (let cz = 0; cz < gh; cz += 3) {
+      let line = '';
+      for (let cx = 0; cx < gw; cx += 2) {
+        const v = mask[cz * gw + cx];
+        line += v === 2 ? '#' : (v === 1 ? '.' : ' ');
+      }
+      out.push(line);
+    }
+    const c = [0, 0, 0];
+    for (let i = 0; i < mask.length; i++) c[mask[i]]++;
+    return { ascii: out.join('\n'), counts: c, st: state() ? [state().x, state().z] : null };
+  }
+};
+
+initMesh();
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>
