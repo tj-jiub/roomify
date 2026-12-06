@@ -24,6 +24,9 @@
 
 - **포맷**: `.ply`(ASCII/Binary LE, 버텍스 컬러, 면 없으면 포인트 클라우드로 표시), `.obj`(지오메트리만, MTL 제외),
   `.glb`(머티리얼/텍스처 포함). 그 외는 "지원하지 않는 형식이에요 — PLY·OBJ·GLB로 내보내 주세요"
+- 파일 입력은 `accept=".ply,.obj,.glb,application/octet-stream,*/*"`. iOS 파일 앱이 확장자를 모르는 파일을
+  회색으로 막는 경우가 있어 `*/*`를 함께 넣고, 확장자 검사는 JS에서 한다. input은 `display:none` 대신
+  화면 밖 1px(`.file-hidden`)로 둔다(iOS의 프로그램 클릭 호환).
 - **의존성**: `vendor/three.module.js`(r160) + `GLTFLoader`·`OBJLoader`·`PLYLoader`·`OrbitControls`·`BufferGeometryUtils`.
   `index.html`의 importmap이 `three` → `./vendor/three.module.js`. CDN 없음(MIT 라이선스 헤더 유지).
 - **카메라**: 로드 후 bounding sphere 기준 자동 맞춤. 세로 화면에서는 가로 화각이 좁으므로
@@ -47,8 +50,10 @@
 검증(Chromium + 가짜 카메라, Playwright — `tests/import_verify.py`, `tests/verify_v2_scan.py`):
 - 기존 촬영: 인트로 → 수동 모드 12컷 → 뷰어 → 저장 모달 → 다시 찍기, 콘솔 에러 0
 - 임포트: PLY(버텍스 컬러 방) / OBJ 큐브 / GLB 큐브 / 포인트 클라우드 6만 점 / 97,200삼각형 PLY 로드·렌더,
-  드래그 회전·휠 줌·"안에서 보기", 미지원 확장자·80MB 경고·손상 파일 안내. 15/15 PASS
-- 샘플: `samples/` (`tests/make_samples.py`로 생성, 전부 합성)
+  ASCII PLY / 97,200삼각형 PLY, 드래그 회전·휠 줌·**두 손가락 핀치**(CDP 터치)·드래그&드롭·"안에서 보기",
+  미지원 확장자·80MB 경고·손상 파일 안내. **18/18 PASS**
+- 샘플: `samples/` (`tests/make_samples.py`로 생성, 전부 합성). 배포본에는 `room.ply`·`cube.obj`·`cube.glb`만 올라간다
+- 배포본 실서버(Chrome, https://tj-jiub.github.io/roomify/?v=2)에서 PLY·GLB 로드와 미지원 형식 안내까지 확인, JS 에러 0
 - 스크린샷: `screenshots/` (10~19 임포트, `v2-scan/` 촬영 회귀)
 
 미검증 (아이폰 실기기 필요):

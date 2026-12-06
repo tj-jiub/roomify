@@ -204,6 +204,12 @@
   .loadbar{width:190px;height:2px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;}
   .loadbar i{display:block;height:100%;width:0%;background:var(--amber);transition:width .18s ease;}
 
+  /* iOS는 display:none input을 탭에 물리지 못하는 경우가 있어 화면 밖 1px로 둔다 */
+  .file-hidden{
+    position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;
+    border:0;padding:0;margin:0;overflow:hidden;
+  }
+
   #mtoast{
     position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:120;
     transform:translate(-50%,8px);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;
@@ -386,7 +392,7 @@
   </div>
 </div>
 
-<input id="scanFile" type="file" accept=".ply,.obj,.glb,application/octet-stream" hidden>
+<input id="scanFile" type="file" accept=".ply,.obj,.glb,application/octet-stream,*/*" class="file-hidden">
 <div id="mtoast"></div>
 
 <!-- error -->
