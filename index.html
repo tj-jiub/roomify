@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>roomify</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="roomify">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="description" content="방 한 바퀴를 돌면, 이 공간이 눈앞에 3D로 담겨요.">
+<style>
+  :root{
+    --bg:#0a0a0b;
+    --fg:#f4f4f5;
+    --dim:rgba(244,244,245,.58);
+    --line:rgba(255,255,255,.22);
+    --line-soft:rgba(255,255,255,.12);
+    --amber:#FFC857;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Helvetica Neue",Arial,system-ui,sans-serif;
+    letter-spacing:-0.01em;
+    overscroll-behavior:none;
+    -webkit-user-select:none;user-select:none;
+    overflow:hidden;
+  }
+  [hidden]{display:none !important;}
+  .screen{position:fixed;inset:0;}
+  .mono{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:rgba(10,10,11,.55);
+    color:var(--fg);font:inherit;font-size:15px;font-weight:600;
+    padding:14px 22px;border-radius:999px;cursor:pointer;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    transition:background .18s ease,transform .12s ease,opacity .18s ease,border-color .18s;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .btn:active{transform:scale(.975);background:rgba(255,255,255,.1);}
+  .btn.amber{background:var(--amber);border-color:var(--amber);color:#151005;}
+  .btn.amber:active{background:#ffd684;}
+  .btn:disabled{opacity:.34;pointer-events:none;}
+  .btn.small{padding:10px 16px;font-size:13px;}
+
+  /* ---------- intro ---------- */
+  #intro{
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 40px) 26px calc(env(safe-area-inset-bottom) + 28px);
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgba(255,200,87,.10), transparent 60%),
+      linear-gradient(180deg,#111113 0%, #0a0a0b 55%, #08080a 100%);
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand-dot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 14px rgba(255,200,87,.75);}
+  h1{
+    margin:0 0 14px;font-size:clamp(44px,15vw,66px);line-height:.96;font-weight:700;letter-spacing:-0.045em;
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  }
+  h1 .thin{font-weight:300;color:rgba(244,244,245,.45);}
+  .sub{font-size:17px;line-height:1.55;color:rgba(244,244,245,.8);max-width:19em;margin:0 0 26px;letter-spacing:-0.01em;}
+  .intro-mid{display:flex;flex-direction:column;justify-content:center;flex:1;}
+  .intro-bottom{display:flex;flex-direction:column;gap:16px;}
+  .privacy{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);}
+  .privacy svg{flex:none;opacity:.7;}
+  .steps{display:flex;flex-direction:column;gap:10px;margin:0 0 30px;}
+  .step{display:flex;align-items:center;gap:12px;font-size:13.5px;color:rgba(244,244,245,.72);}
+  .step i{font-family:var(--mono);font-style:normal;font-size:10px;letter-spacing:.1em;color:var(--amber);
+    border:1px solid rgba(255,200,87,.45);border-radius:999px;padding:3px 7px;flex:none;}
+
+  /* ---------- scan ---------- */
+  #scan{background:#000;}
+  #video{
+    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;
+  }
+  #scan::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 45%, transparent 45%, rgba(0,0,0,.55) 100%);
+  }
+  .brackets{position:absolute;inset:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);pointer-events:none;}
+  .brackets span{position:absolute;width:22px;height:22px;border:1px solid rgba(255,255,255,.5);}
+  .brackets span:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;}
+  .brackets span:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;}
+  .brackets span:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;}
+  .brackets span:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;}
+
+  .scan-ui{
+    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 30px) 22px calc(env(safe-area-inset-bottom) + 26px);
+    pointer-events:none;
+  }
+  .scan-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;}
+  .scan-copy{max-width:60%;}
+  .scan-copy .label{margin-bottom:8px;}
+  .scan-copy h2{margin:0 0 10px;font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;text-shadow:0 1px 18px rgba(0,0,0,.6);}
+  .scan-stats{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:rgba(255,255,255,.55);}
+  .scan-stats b{color:var(--amber);font-weight:500;}
+
+  .mini-wrap{
+    position:relative;width:104px;height:104px;flex:none;border-radius:14px;overflow:hidden;
+    border:1px solid rgba(255,255,255,.28);background:#0b0b0d;
+    box-shadow:0 8px 30px rgba(0,0,0,.5);
+  }
+  #mini{width:100%;height:100%;display:block;}
+  .mini-tag{
+    position:absolute;top:6px;left:7px;font-family:var(--mono);font-size:8px;letter-spacing:.16em;
+    color:#111;background:var(--amber);border-radius:3px;padding:2px 4px;font-weight:700;
+  }
+  .mini-wrap canvas.blink{animation:pulse 1.6s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
+
+  .scan-bottom{display:flex;align-items:center;gap:18px;pointer-events:auto;}
+  .ring-wrap{position:relative;width:84px;height:84px;flex:none;}
+  .ring-wrap svg{display:block;width:100%;height:100%;}
+  .ring-pct{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:15px;letter-spacing:.02em;
+  }
+  .ring-pct small{font-size:8px;letter-spacing:.12em;color:var(--dim);margin-top:1px;}
+  .scan-actions{flex:1;display:flex;flex-direction:column;gap:8px;}
+  .scan-actions .btn{width:100%;}
+  .scan-note{font-size:11.5px;color:rgba(255,255,255,.5);text-align:center;}
+
+  /* manual mode */
+  #manualHint{
+    position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 150px);
+    text-align:center;pointer-events:none;
+  }
+  #manualHint .arrow{font-size:26px;color:var(--amber);letter-spacing:.3em;margin-bottom:8px;animation:slide 1.4s ease-in-out infinite;}
+  @keyframes slide{0%,100%{transform:translateX(-5px)}50%{transform:translateX(7px)}}
+  #manualHint .m-copy{font-size:14px;color:rgba(255,255,255,.85);text-shadow:0 1px 14px rgba(0,0,0,.8);}
+
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s ease;z-index:60;}
+
+  /* ---------- viewer ---------- */
+  #viewer{background:#050506;}
+  #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+  .viewer-ui{
+    position:absolute;inset:0;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 18px);
+  }
+  .viewer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .viewer-title{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:rgba(255,255,255,.6);
+    background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 10px;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
+  .viewer-top .icon-row{display:flex;gap:8px;pointer-events:auto;}
+  .icon-btn{
+    width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.2);
+    background:rgba(0,0,0,.42);color:var(--fg);display:flex;align-items:center;justify-content:center;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer;padding:0;
+  }
+  .icon-btn.on{background:var(--amber);border-color:var(--amber);color:#151005;}
+  .viewer-bottom{display:flex;flex-direction:column;gap:14px;align-items:center;}
+  .viewer-hint{font-size:12.5px;color:rgba(255,255,255,.7);text-align:center;
+    transition:opacity .7s ease;}
+  .viewer-buttons{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:center;}
+  .viewer-buttons .btn{padding:12px 16px;font-size:13.5px;}
+
+  /* ---------- error ---------- */
+  #err{
+    display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;
+    padding:40px 30px calc(env(safe-area-inset-bottom) + 40px);text-align:center;
+  }
+  #err h2{margin:0;font-size:20px;font-weight:600;}
+  #err p{margin:0;font-size:14px;line-height:1.6;color:var(--dim);max-width:24em;}
+
+  /* ---------- sheet ---------- */
+  #sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;}
+  #sheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
+  #sheet .card{
+    position:relative;width:100%;max-width:520px;background:#131316;border-top-left-radius:22px;border-top-right-radius:22px;
+    border-top:1px solid rgba(255,255,255,.12);padding:24px 24px calc(env(safe-area-inset-bottom) + 26px);
+    animation:up .28s cubic-bezier(.2,.8,.3,1);
+  }
+  @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
+  #sheet h3{margin:0 0 14px;font-size:17px;font-weight:600;}
+  #sheet p{margin:0 0 10px;font-size:13.5px;line-height:1.65;color:rgba(244,244,245,.78);}
+  #sheet .mono{display:block;margin:16px 0 18px;}
+  #saveWrap{position:fixed;inset:0;z-index:80;background:#0a0a0b;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;padding:24px;}
+  #saveImg{max-width:100%;max-height:72vh;border-radius:10px;border:1px solid rgba(255,255,255,.15);}
+  #saveWrap p{margin:0;font-size:13px;color:var(--dim);text-align:center;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<!-- intro -->
+<section id="intro" class="screen">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="mono" style="color:rgba(255,255,255,.6)">ROOM CAPTURE / v1</span>
+  </div>
+
+  <div class="intro-mid">
+    <h1>roomify<span class="thin">.</span></h1>
+    <p class="sub">방 한 바퀴를 돌면, 이 공간이 눈앞에 3D로 담겨요.</p>
+    <div class="steps">
+      <div class="step"><i>01</i>카메라를 켜고 방을 천천히 비춰요</div>
+      <div class="step"><i>02</i>한 바퀴 도는 동안 공간이 실시간으로 칠해져요</div>
+      <div class="step"><i>03</i>폰을 기울이거나 손가락으로 둘러봐요</div>
+    </div>
+  </div>
+
+  <div class="intro-bottom">
+    <button id="startBtn" class="btn amber" style="width:100%;padding:18px;font-size:16px">촬영 시작</button>
+    <div class="privacy">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      영상은 서버로 보내지 않아요 — 전부 기기 안에서 처리돼요.
+    </div>
+  </div>
+</section>
+
+<!-- scan -->
+<section id="scan" class="screen" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div class="brackets"><span></span><span></span><span></span><span></span></div>
+
+  <div class="scan-ui">
+    <div class="scan-top">
+      <div class="scan-copy">
+        <div class="label mono" id="scanLabel">SCAN / LIVE</div>
+        <h2 id="scanTitle">천천히 한 바퀴<br>돌아 주세요</h2>
+        <div class="scan-stats" id="scanStats">YAW <b>0°</b> · FRAMES <b>0</b></div>
+      </div>
+      <div class="mini-wrap">
+        <canvas id="mini"></canvas>
+        <span class="mini-tag">LIVE</span>
+      </div>
+    </div>
+
+    <div id="manualHint" hidden>
+      <div class="arrow">→</div>
+      <div class="m-copy" id="manualCopy">오른쪽으로 30° 돌아서 촬영하세요</div>
+    </div>
+
+    <div class="scan-bottom">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 84 84">
+          <circle cx="42" cy="42" r="37" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+          <circle id="ring" cx="42" cy="42" r="37" fill="none" stroke="#FFC857" stroke-width="2"
+                  stroke-linecap="round" stroke-dasharray="232.5" stroke-dashoffset="232.5"
+                  transform="rotate(-90 42 42)"/>
+        </svg>
+        <div class="ring-pct"><span id="pct">0</span><small>%</small></div>
+      </div>
+      <div class="scan-actions">
+        <button id="doneBtn" class="btn amber" disabled>여기까지</button>
+        <div class="scan-note" id="scanNote">3프레임부터 둘러볼 수 있어요</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- viewer -->
+<section id="viewer" class="screen" hidden>
+  <canvas id="scene"></canvas>
+  <div class="viewer-ui">
+    <div class="viewer-top">
+      <span class="viewer-title" id="viewerMeta">ROOM · 0 FRAMES</span>
+      <div class="icon-row">
+        <button class="icon-btn" id="gyroBtn" title="자이로" aria-label="자이로">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3v18"/></svg>
+        </button>
+        <button class="icon-btn" id="infoBtn" title="안내" aria-label="안내">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="1" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="viewer-bottom">
+      <div class="viewer-hint" id="viewerHint">손가락으로 돌려 보세요</div>
+      <div class="viewer-buttons">
+        <button class="btn small" id="retakeBtn">다시 찍기</button>
+        <button class="btn small" id="saveBtn">이미지로 저장</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- error -->
+<section id="err" class="screen" hidden>
+  <div class="mono">CAMERA</div>
+  <h2>카메라를 열 수 없어요</h2>
+  <p id="errMsg">Safari 설정에서 카메라를 허용해 주세요.<br>설정 → Safari → 카메라 → 허용 후 다시 시도해 주세요.</p>
+  <button class="btn amber" id="retryBtn">다시 시도</button>
+  <button class="btn small" id="backBtn" style="border-color:transparent;background:transparent;color:var(--dim)">처음으로</button>
+</section>
+
+<div id="flash"></div>
+
+<div id="sheet" hidden>
+  <div class="backdrop" data-close></div>
+  <div class="card">
+    <h3>roomify는 이렇게 담아요</h3>
+    <p>카메라로 방을 한 바퀴 도는 동안, 화면 프레임들을 360° 파노라마 위에 실시간으로 이어 붙여요. 그 위에 구를 씌워서 폰을 기울이거나 손가락으로 돌려 보면 3D처럼 공간을 둘러볼 수 있어요.</p>
+    <p>정확한 방 평면도나 치수를 재는 LiDAR 스캔은 아니에요 — 아이폰 사파리에서는 그 센서에 접근할 수 없어서, 눈으로 보는 느낌을 3D로 재현하는 방식이에요.</p>
+    <p>촬영한 영상과 공간 데이터는 서버로 보내지 않고 기기 안에서만 처리돼요. 새로고침하면 사라지니, 남기고 싶으면 ‘이미지로 저장’을 눌러 주세요.</p>
+    <span class="mono">iOS SAFARI · NO UPLOAD</span>
+    <button class="btn" data-close style="width:100%">확인</button>
+  </div>
+</div>
+
+<div id="saveWrap" hidden>
+  <img id="saveImg" alt="roomify 캡처">
+  <p>이미지를 길게 눌러 ‘사진에 저장’을 선택하세요.</p>
+  <button class="btn" id="saveClose">닫기</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const D2R = Math.PI/180, R2D = 180/Math.PI;
+  const EQW = 2048, EQH = 1024;
+  const LONG_FOV = 62*D2R;   // 카메라 긴 변 기준 화각 (조정 가능)
+  const MAX_FRAMES = 60, MIN_FRAME_GAP = 150, STEP_DEG = 10;
+  const MANUAL_STEPS = 12, MANUAL_STEP_DEG = 30;
+
+  const $ = id => document.getElementById(id);
+  const introEl=$('intro'), scanEl=$('scan'), viewerEl=$('viewer'), errEl=$('err');
+  const video=$('video'), miniCv=$('mini'), sceneCv=$('scene');
+  const ringEl=$('ring'), pctEl=$('pct'), statsEl=$('scanStats'), titleEl=$('scanTitle');
+  const doneBtn=$('doneBtn'), noteEl=$('scanNote'), manualHint=$('manualHint'), manualCopy=$('manualCopy');
+  const gyroBtn=$('gyroBtn'), viewerMeta=$('viewerMeta'), viewerHint=$('viewerHint');
+  const flashEl=$('flash'), sheetEl=$('sheet');
+
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+  const wrap180=d=>{ d=(d+180)%360; if(d<0)d+=360; return d-180; };
+
+  /* ---------------- matrix helpers ---------------- */
+  function mul(a,b){
+    const o=new Float32Array(16);
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+      let s=0;
+      for(let k=0;k<4;k++) s+=a[k*4+j]*b[i*4+k];
+      o[i*4+j]=s;
+    }
+    return o;
+  }
+  function perspective(fovy,aspect,near,far){
+    const f=1/Math.tan(fovy/2), nf=1/(near-far);
+    return new Float32Array([
+      f/aspect,0,0,0,
+      0,f,0,0,
+      0,0,(far+near)*nf,-1,
+      0,0,2*far*near*nf,0
+    ]);
+  }
+  function lookAt(eye,center,up){
+    let zx=eye[0]-center[0], zy=eye[1]-center[1], zz=eye[2]-center[2];
+    let l=Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+    let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+    l=Math.hypot(xx,xy,xz)||1; xx/=l; xy/=l; xz/=l;
+    const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+    return new Float32Array([
+      xx,yx,zx,0,
+      xy,yy,zy,0,
+      xz,yz,zz,0,
+      -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+      -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+      -(zx*eye[0]+zy*eye[1]+zz*eye[2]),1
+    ]);
+  }
+  function dirFrom(yaw,pitch){
+    return [Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch)];
+  }
+
+  /* ---------------- sphere renderer ---------------- */
+  function buildSphere(radius,seg,rings){
+    const pos=[],uv=[],idx=[];
+    for(let r=0;r<=rings;r++){
+      const lat=90-180*r/rings;
+      for(let s=0;s<=seg;s++){
+        const lon=360*s/seg;
+        const la=lat*D2R, lo=lon*D2R;
+        pos.push(radius*Math.cos(la)*Math.sin(lo), radius*Math.sin(la), radius*Math.cos(la)*Math.cos(lo));
+        uv.push(s/seg, 0.5-lat/180);
+      }
+    }
+    for(let r=0;r<rings;r++)for(let s=0;s<seg;s++){
+      const a=r*(seg+1)+s, b=a+1, c=a+seg+1, d=c+1;
+      idx.push(a,c,b, b,c,d);
+    }
+    return {pos:new Float32Array(pos), uv:new Float32Array(uv), idx:new Uint16Array(idx)};
+  }
+
+  function SphereView(canvas,opts){
+    opts=opts||{};
+    this.canvas=canvas;
+    const gl=canvas.getContext('webgl',{antialias:true,alpha:false,premultipliedAlpha:false,
+      preserveDrawingBuffer:!!opts.preserve,powerPreference:'high-performance'});
+    if(!gl) throw new Error('WebGL unavailable');
+    this.gl=gl;
+    const vs='attribute vec3 aPos; attribute vec2 aUV; uniform mat4 uMVP; varying vec2 vUV;'+
+      'void main(){ vUV=aUV; gl_Position=uMVP*vec4(aPos,1.0); }';
+    const fs='precision mediump float; varying vec2 vUV; uniform sampler2D uTex;'+
+      'void main(){ gl_FragColor=vec4(texture2D(uTex,vUV).rgb,1.0); }';
+    function sh(type,src){
+      const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)||'shader');
+      return s;
+    }
+    const prog=gl.createProgram();
+    gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));
+    gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));
+    gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)||'link');
+    gl.useProgram(prog);
+    this.prog=prog;
+    const geo=buildSphere(10,64,32);
+    this.vCount=geo.idx.length;
+    const pBuf=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,pBuf); gl.bufferData(gl.ARRAY_BUFFER,geo.pos,gl.STATIC_DRAW);
+    const pLoc=gl.getAttribLocation(prog,'aPos');
+    gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc,3,gl.FLOAT,false,0,0);
+    const uBuf=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,uBuf); gl.bufferData(gl.ARRAY_BUFFER,geo.uv,gl.STATIC_DRAW);
+    const uLoc=gl.getAttribLocation(prog,'aUV');
+    gl.enableVertexAttribArray(uLoc); gl.vertexAttribPointer(uLoc,2,gl.FLOAT,false,0,0);
+    const iBuf=gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,iBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,geo.idx,gl.STATIC_DRAW);
+
+    this.mvpLoc=gl.getUniformLocation(prog,'uMVP');
+    this.tex=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,this.tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([12,12,15,255]));
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(0.019,0.019,0.024,1);
+    this._w=0; this._h=0;
+  }
+  SphereView.prototype.upload=function(src){
+    const gl=this.gl;
+    gl.bindTexture(gl.TEXTURE_2D,this.tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+  };
+  SphereView.prototype.render=function(yaw,pitch,fovDeg){
+    const gl=this.gl, c=this.canvas;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.max(1,Math.round((c.clientWidth||1)*dpr));
+    const h=Math.max(1,Math.round((c.clientHeight||1)*dpr));
+    if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
+    gl.viewport(0,0,w,h);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const proj=perspective(clamp(fovDeg,20,110)*D2R, w/h, 0.1, 100);
+    const view=lookAt([0,0,0],dirFrom(yaw,clamp(pitch,-1.45,1.45)),[0,1,0]);
+    const mvp=mul(proj,view);
+    gl.uniformMatrix4fv(this.mvpLoc,false,mvp);
+    gl.drawElements(gl.TRIANGLES,this.vCount,gl.UNSIGNED_SHORT,0);
+  };
+
+  /* ---------------- equirect painting surface ---------------- */
+  const eqCanvas=document.createElement('canvas');
+  eqCanvas.width=EQW; eqCanvas.height=EQH;
+  const eqCtx=eqCanvas.getContext('2d',{willReadFrequently:true});
+  const frameCanvas=document.createElement('canvas');
+  const fctx=frameCanvas.getContext('2d',{willReadFrequently:true});
+  let eqData=null;
+
+  function resetPanorama(){
+    // 어두운 그라데이션 = 아직 안 찍힌 영역
+    const g=eqCtx.createLinearGradient(0,0,0,EQH);
+    g.addColorStop(0,'#16161c');
+    g.addColorStop(0.42,'#1b1b22');
+    g.addColorStop(0.58,'#181820');
+    g.addColorStop(1,'#0e0e12');
+    eqCtx.fillStyle=g;
+    eqCtx.fillRect(0,0,EQW,EQH);
+    eqData=eqCtx.getImageData(0,0,EQW,EQH);
+  }
+  resetPanorama();
+
+  // 원근 프레임 → equirect 투영 (정방형 아님, 픽셀 단위 직접 매핑)
+  function projectFrame(img, fw, fh, yaw0, pitch0){
+    const dst=eqData.data, src=img.data;
+    const focal=(Math.max(fw,fh)/2)/Math.tan(LONG_FOV/2);
+    const tanH=Math.tan(Math.atan((fw/2)/focal));
+    const tanV=Math.tan(Math.atan((fh/2)/focal));
+    const halfLon=Math.atan((fw/2)/focal)*R2D;
+    const halfLat=Math.atan((fh/2)/focal)*R2D;
+
+    const lonMin=yaw0-halfLon, lonMax=yaw0+halfLon;
+    const latMax=Math.min(90,pitch0+halfLat), latMin=Math.max(-90,pitch0-halfLat);
+    const dLon=360/EQW, dLat=180/EQH;
+
+    const kStart=Math.ceil(lonMin/dLon), kEnd=Math.floor(lonMax/dLon);
+    const yStart=Math.max(0,Math.ceil((90-latMax)/dLat));
+    const yEnd=Math.min(EQH-1,Math.floor((90-latMin)/dLat));
+
+    // columns
+    const cols=[], colU=[];
+    for(let k=kStart;k<=kEnd;k++){
+      const lon=k*dLon;
+      const dl=(lon-yaw0)*D2R;
+      const u=0.5+Math.tan(dl)/(2*tanH);
+      if(u<0||u>1) continue;
+      let x=k%EQW; if(x<0) x+=EQW;
+      cols.push(x, Math.min(fw-1,Math.max(0,Math.floor(u*fw))));
+    }
+    const nCols=cols.length/2;
+    if(!nCols) return;
+
+    for(let y=yStart;y<=yEnd;y++){
+      const lat=90-(y+0.5)*dLat;
+      const dp=(lat-pitch0)*D2R;
+      const v=0.5-Math.tan(dp)/(2*tanV);
+      if(v<0||v>1) continue;
+      const sy=Math.min(fh-1,Math.max(0,Math.floor(v*fh)));
+      const srcRow=sy*fw;
+      const rowBase=y*EQW;
+      for(let i=0;i<nCols;i++){
+        const di=(rowBase+cols[i*2])*4;
+        const si=(srcRow+cols[i*2+1])*4;
+        dst[di]=src[si]; dst[di+1]=src[si+1]; dst[di+2]=src[si+2];
+      }
+    }
+  }
+
+  /* ---------------- state ---------------- */
+  let mode='intro';
+  let stream=null;
+  let eqDirty=true;
+  let frames=0, traveled=0, progress=0;
+  let heading=0, heading0=null, lastHeading=null;
+  let curYaw=0, curPitch=0;
+  let lastCaptureT=0, lastCaptureYaw=0;
+  let haveMotion=false, motionSeen=false;
+  let manualMode=false;
+  let scanning=false;
+  let wakeLock=null;
+
+  let miniView=null, mainView=null;
+  let viewYaw=0, viewPitch=0, viewFov=68;
+  let gyroOn=false, gyroData=null, yawOffset=0, pitchOffset=0;
+
+  function setMode(m){
+    mode=m;
+    introEl.hidden=m!=='intro';
+    scanEl.hidden=m!=='scan';
+    viewerEl.hidden=m!=='viewer';
+    errEl.hidden=m!=='error';
+    document.body.style.background = (m==='scan') ? '#000' : '#0a0a0b';
+  }
+
+  function flash(){
+    flashEl.style.transition='none';
+    flashEl.style.opacity='0.75';
+    requestAnimationFrame(()=>{
+      flashEl.style.transition='opacity .45s ease';
+      flashEl.style.opacity='0';
+    });
+  }
+  function buzz(ms){ try{ navigator.vibrate && navigator.vibrate(ms||12); }catch(e){} }
+
+  /* ---------------- camera ---------------- */
+  function beginCamera(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      return Promise.reject(new Error('getUserMedia 없음'));
+    }
+    return navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} },
+      audio:false
+    }).then(s=>{
+      stream=s;
+      video.srcObject=s;
+      if(video.play) video.play().catch(()=>{});
+      return waitVideo();
+    });
+  }
+  function waitVideo(){
+    return new Promise(res=>{
+      if(video.readyState>=2 && video.videoWidth) return res(true);
+      let n=0;
+      const t=setInterval(()=>{
+        n++;
+        if(video.readyState>=2 && video.videoWidth){ clearInterval(t); res(true); }
+        else if(n>60){ clearInterval(t); res(video.readyState>=1); }
+      },100);
+    });
+  }
+  function stopCamera(){
+    if(stream){ stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}}); stream=null; }
+    try{ video.srcObject=null; }catch(e){}
+  }
+
+  /* ---------------- motion ---------------- */
+  function beginMotion(){
+    return new Promise(resolve=>{
+      let granted=false;
+      try{
+        if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+          DeviceOrientationEvent.requestPermission().then(r=>{
+            granted=(r==='granted');
+          }).catch(()=>{ granted=false; })
+          .then(()=>attach(granted));
+        } else {
+          granted=true; attach(true);
+        }
+      }catch(e){ attach(false); }
+
+      function attach(ok){
+        if(!ok){ resolve(false); return; }
+        window.addEventListener('deviceorientation',onOrientation,true);
+        motionSeen=false;
+        let n=0;
+        const t=setInterval(()=>{
+          n++;
+          if(motionSeen){ clearInterval(t); }
+          else if(n>14){ clearInterval(t); window.removeEventListener('deviceorientation',onOrientation,true); resolve(false); }
+        },100);
+        waitMotion();
+        function waitMotion(){
+          const t2=setInterval(()=>{
+            if(motionSeen){ clearInterval(t2); resolve(true); }
+          },50);
+          setTimeout(()=>{ clearInterval(t2); resolve(motionSeen); },2200);
+        }
+      }
+    });
+  }
+
+  function readHeading(e){
+    if(typeof e.webkitCompassHeading==='number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading>=0){
+      return e.webkitCompassHeading;
+    }
+    if(typeof e.alpha==='number' && isFinite(e.alpha)) return (360-e.alpha)%360;
+    if(typeof e.webkitCompassHeading==='number' && isFinite(e.webkitCompassHeading)) return e.webkitCompassHeading;
+    return null;
+  }
+
+  function onOrientation(e){
+    haveMotion=true; motionSeen=true;
+    gyroData=e;
+    const h=readHeading(e);
+    if(h===null) return;
+    heading=h;
+    let pitch=90-(typeof e.beta==='number'?e.beta:90);
+    pitch=clamp(pitch,-35,35);
+
+    if(mode!=='scan') return;
+    if(heading0===null){
+      heading0=h; lastHeading=h; curYaw=0; curPitch=pitch;
+      requestCapture();
+      return;
+    }
+    // 회전 누적 (튐 방지)
+    if(lastHeading!==null){
+      const d=wrap180(h-lastHeading);
+      traveled+=Math.min(Math.abs(d),28);
+      lastHeading=h;
+      curYaw=wrap180(h-heading0);
+    }
+    curPitch=pitch;
+    updateScanProgress();
+  }
+
+  /* ---------------- scan helpers ---------------- */
+  function resetScanState(){
+    resetPanorama();
+    frames=0; traveled=0; progress=0; heading0=null; lastHeading=null;
+    curYaw=0; curPitch=0; lastCaptureYaw=0; lastCaptureT=0;
+    eqDirty=true;
+    doneBtn.disabled=true; doneBtn.textContent='여기까지';
+    titleEl.innerHTML='천천히 한 바퀴<br>돌아 주세요';
+    noteEl.textContent='3프레임부터 둘러볼 수 있어요';
+    manualHint.hidden=true;
+    updateScanUI();
+  }
+
+  function updateScanProgress(){
+    if(manualMode) return;
+    progress=clamp(traveled/360*100,0,100);
+    updateScanUI();
+    if(progress>=100){ finishScan(); }
+  }
+
+  function updateScanUI(){
+    const p=manualMode ? (frames/MANUAL_STEPS*100) : progress;
+    const pct=Math.round(p);
+    pctEl.textContent=String(pct);
+    const C=2*Math.PI*37;
+    ringEl.setAttribute('stroke-dashoffset', String(C*(1-clamp(p,0,100)/100)));
+    statsEl.innerHTML='YAW <b>'+Math.round(((heading0===null?0:heading)+360)%360)+'°</b> · FRAMES <b>'+frames+'</b>';
+    if(frames>=3 && doneBtn.disabled){ doneBtn.disabled=false; noteEl.textContent='다 둘러봤으면 여기를 눌러 주세요'; }
+    if(manualMode){
+      doneBtn.textContent = (frames>=MANUAL_STEPS?'둘러보기':(frames===0?'촬영 시작':'다음 각도 촬영'));
+      noteEl.textContent = frames+' / '+MANUAL_STEPS+' 프레임';
+      manualCopy.textContent = frames>=MANUAL_STEPS
+        ? '한 바퀴 다 찍었어요'
+        : (frames===0 ? '먼저 정면을 찍어 주세요' : '오른쪽으로 '+MANUAL_STEP_DEG+'° 돌아서 촬영하세요');
+    }
+  }
+
+  /* ---------------- capture ---------------- */
+  function grabFrame(){
+    const vw=video.videoWidth, vh=video.videoHeight;
+    if(!vw||!vh) return null;
+
+    // 화면 방향과 프레임 방향이 어긋나면 90° 회전해서 맞춘다
+    const angle=(screen.orientation&&typeof screen.orientation.angle==='number')
+      ? screen.orientation.angle : (typeof window.orientation==='number'?window.orientation:0);
+    const screenLandscape=Math.abs(angle)===90||Math.abs(angle)===270;
+    const videoLandscape=vw>vh;
+    const needRotate=(screenLandscape!==videoLandscape);
+
+    let dw, dh;
+    if(needRotate){
+      // 90° 회전: 긴 변이 세로가 된다
+      const long=Math.max(vw,vh), short=Math.min(vw,vh);
+      dh=960; dw=Math.max(2,Math.round(960*short/long));
+      frameCanvas.width=dw; frameCanvas.height=dh;
+      fctx.fillStyle='#000'; fctx.fillRect(0,0,dw,dh);
+      fctx.save();
+      fctx.translate(dw/2,dh/2);
+      fctx.rotate(Math.PI/2);
+      const k=Math.max(dw/vh,dh/vw);   // cover
+      fctx.drawImage(video,-vw*k/2,-vh*k/2,vw*k,vh*k);
+      fctx.restore();
+    }else{
+      dw=960; dh=Math.max(2,Math.round(960*vh/vw));
+      if(dh>1440){ dh=1440; }
+      frameCanvas.width=dw; frameCanvas.height=dh;
+      fctx.fillStyle='#000'; fctx.fillRect(0,0,dw,dh);
+      const k=Math.max(dw/vw,dh/vh);   // cover
+      fctx.drawImage(video,-(vw*k-dw)/2,-(vh*k-dh)/2,vw*k,vh*k);
+    }
+    try{ return {data:fctx.getImageData(0,0,dw,dh), w:dw, h:dh}; }
+    catch(e){ return null; }
+  }
+
+  function requestCapture(){
+    const now=performance.now();
+    if(frames>=MAX_FRAMES) return;
+    if(now-lastCaptureT<MIN_FRAME_GAP) return;
+    const f=grabFrame();
+    if(!f) return;
+    projectFrame(f.data,f.w,f.h,curYaw,curPitch);
+    eqCtx.putImageData(eqData,0,0);
+    frames++;
+    eqDirty=true;
+    lastCaptureT=now; lastCaptureYaw=curYaw;
+    updateScanUI();
+    buzz(8);
+  }
+
+  function autoCaptureTick(){
+    if(mode!=='scan'||manualMode||!frames) return;
+    if(frames>=MAX_FRAMES) return;
+    const now=performance.now();
+    if(now-lastCaptureT<MIN_FRAME_GAP) return;
+    if(Math.abs(wrap180(curYaw-lastCaptureYaw))>=STEP_DEG) requestCapture();
+  }
+
+  function manualCapture(){
+    if(mode!=='scan'||!manualMode) return;
+    if(frames>=MANUAL_STEPS) { finishScan(); return; }
+    curYaw=frames*MANUAL_STEP_DEG;
+    curPitch=0;
+    const now=performance.now();
+    lastCaptureT=now-MIN_FRAME_GAP;   // 수동은 간격 무시
+    requestCapture();
+    if(frames>=MANUAL_STEPS){ flash(); setTimeout(finishScan,260); }
+  }
+
+  /* ---------------- loops while scanning ---------------- */
+  let miniLast=0;
+  function scanLoop(t){
+    if(mode!=='scan') return;
+    autoCaptureTick();
+    if(!miniView && miniCv.clientWidth){ try{ miniView=new SphereView(miniCv); }catch(e){ miniView=null; } }
+    if(miniView){
+      if(eqDirty){ miniView.upload(eqCanvas); eqDirty=false; }
+      if(t-miniLast>55){
+        miniLast=t;
+        miniView.render(curYaw+Math.sin(t/2600)*0.45, clamp(curPitch*0.45,-0.5,0.5), 80);
+      }
+    }
+    requestAnimationFrame(scanLoop);
+  }
+
+  /* ---------------- viewer ---------------- */
+  let viewLast=0;
+  function viewerLoop(t){
+    if(mode!=='viewer') return;
+    if(mainView){
+      if(eqDirty){ mainView.upload(eqCanvas); eqDirty=false; }
+      if(gyroOn) updateGyroView();
+      mainView.render(viewYaw,viewPitch,viewFov);
+    }
+    requestAnimationFrame(viewerLoop);
+  }
+
+  /* ---- gyro math (DeviceOrientationControls 표준 + 화면 회전 보정) ---- */
+  function quatFromEulerYXZ(x,y,z){
+    const c1=Math.cos(x/2),c2=Math.cos(y/2),c3=Math.cos(z/2);
+    const s1=Math.sin(x/2),s2=Math.sin(y/2),s3=Math.sin(z/2);
+    return [
+      s1*c2*c3+c1*s2*s3,
+      c1*s2*c3-s1*c2*s3,
+      c1*c2*s3-s1*s2*c3,
+      c1*c2*c3+s1*s2*s3
+    ];
+  }
+  function qMul(a,b){
+    const ax=a[0],ay=a[1],az=a[2],aw=a[3], bx=b[0],by=b[1],bz=b[2],bw=b[3];
+    return [
+      aw*bx+ax*bw+ay*bz-az*by,
+      aw*by-ax*bz+ay*bw+az*bx,
+      aw*bz+ax*by-ay*bx+az*bw,
+      aw*bw-ax*bx-ay*by-az*bz
+    ];
+  }
+  function qAxis(axis,ang){
+    const h=ang/2, s=Math.sin(h);
+    return [axis[0]*s,axis[1]*s,axis[2]*s,Math.cos(h)];
+  }
+  function qRotate(q,v){
+    const x=q[0],y=q[1],z=q[2],w=q[3];
+    const vx=v[0],vy=v[1],vz=v[2];
+    const tx=2*(y*vz-z*vy), ty=2*(z*vx-x*vz), tz=2*(x*vy-y*vx);
+    return [
+      vx+w*tx+(y*tz-z*ty),
+      vy+w*ty+(z*tx-x*tz),
+      vz+w*tz+(x*ty-y*tx)
+    ];
+  }
+  function gyroAngles(){
+    if(!gyroData) return null;
+    const a=gyroData.alpha,b=gyroData.beta,g=gyroData.gamma;
+    if(typeof b!=='number'||typeof g!=='number') return null;
+    const alpha=(typeof a==='number'?a:0)*D2R;
+    const beta=b*D2R, gamma=g*D2R;
+    let angle=(screen.orientation&&typeof screen.orientation.angle==='number')
+      ? screen.orientation.angle : (typeof window.orientation==='number'?window.orientation:0);
+    const orient=-angle*D2R;
+    let q=quatFromEulerYXZ(beta,alpha,-gamma);
+    q=qMul(q,[-Math.SQRT1_2,0,0,Math.SQRT1_2]); // -90° about X
+    q=qMul(q,qAxis([0,0,1],orient));
+    const f=qRotate(q,[0,0,-1]);
+    const yaw=Math.atan2(f[0],-f[2]);
+    const pitch=Math.asin(clamp(f[1],-1,1));
+    return {yaw,pitch};
+  }
+  function updateGyroView(){
+    const g=gyroAngles();
+    if(!g) return;
+    const ty=g.yaw+yawOffset;
+    const tp=clamp(g.pitch+pitchOffset,-1.05,1.05);
+    viewYaw+=wrap180((ty-viewYaw)*R2D)*D2R*0.35;
+    viewPitch+=(tp-viewPitch)*0.3;
+  }
+  function enableGyro(){
+    const g=gyroAngles();
+    if(!g){ gyroBtn.classList.remove('on'); gyroOn=false; toast('이 기기에서 자이로를 쓸 수 없어요'); return false; }
+    yawOffset=viewYaw-g.yaw;
+    pitchOffset=viewPitch-g.pitch;
+    gyroOn=true;
+    gyroBtn.classList.add('on');
+    return true;
+  }
+
+  function toast(msg){
+    viewerHint.textContent=msg;
+    viewerHint.style.opacity='1';
+    clearTimeout(toast._t);
+    toast._t=setTimeout(()=>{ viewerHint.style.opacity='0'; },2200);
+  }
+
+  /* ---- pointer / touch ---- */
+  let dragging=false, lastX=0, lastY=0, pinchDist=0;
+  sceneCv.addEventListener('pointerdown',e=>{
+    dragging=true; lastX=e.clientX; lastY=e.clientY;
+    try{ sceneCv.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  sceneCv.addEventListener('pointermove',e=>{
+    if(!dragging) return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY;
+    lastX=e.clientX; lastY=e.clientY;
+    viewYaw-=dx*0.0042;
+    viewPitch=clamp(viewPitch-dy*0.0042,-1.05,1.05);
+    if(gyroOn){ // 드래그하면 자이로 기준을 다시 잡아준다
+      const g=gyroAngles();
+      if(g){ yawOffset=viewYaw-g.yaw; pitchOffset=viewPitch-g.pitch; }
+    }
+    hideHint();
+  });
+  const stopDrag=()=>{ dragging=false; };
+  sceneCv.addEventListener('pointerup',stopDrag);
+  sceneCv.addEventListener('pointercancel',stopDrag);
+  sceneCv.addEventListener('pointerleave',stopDrag);
+  sceneCv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    viewFov=clamp(viewFov+e.deltaY*0.04,40,90);
+  },{passive:false});
+  sceneCv.addEventListener('touchstart',e=>{
+    if(e.touches.length===2){
+      dragging=false;
+      pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    }
+  },{passive:true});
+  sceneCv.addEventListener('touchmove',e=>{
+    if(e.touches.length===2){
+      e.preventDefault();
+      const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      if(pinchDist>0) viewFov=clamp(viewFov*(pinchDist/d),40,90);
+      pinchDist=d;
+      hideHint();
+    }
+  },{passive:false});
+  sceneCv.addEventListener('touchend',()=>{ pinchDist=0; });
+
+  function hideHint(){
+    if(viewerHint.style.opacity!=='0'){
+      viewerHint.style.opacity='0';
+    }
+  }
+
+  /* ---------------- flow ---------------- */
+  function enterViewer(){
+    setMode('viewer');
+    if(!mainView){
+      try{ mainView=new SphereView(sceneCv,{preserve:true}); }
+      catch(e){ console.error(e); toast('이 브라우저에서는 3D 뷰를 열 수 없어요'); return; }
+    }
+    mainView.upload(eqCanvas);
+    eqDirty=false;
+    viewYaw=0; viewPitch=0; viewFov=68;
+    gyroOn=false; gyroBtn.classList.remove('on');
+    viewerMeta.textContent='ROOM · '+frames+' FRAMES';
+    viewerHint.textContent='손가락으로 돌려 보세요';
+    viewerHint.style.opacity='1';
+    setTimeout(()=>{ viewerHint.style.opacity='0'; },2000);
+    stopCamera();
+    requestAnimationFrame(viewerLoop);
+  }
+
+  function finishScan(){
+    if(mode!=='scan') return;
+    if(frames<1){ toast('아직 찍힌 게 없어요'); return; }
+    flash();
+    setTimeout(enterViewer,180);
+  }
+
+  function backToScan(){
+    setMode('scan');
+    resetScanState();
+    beginCamera().then(()=>{
+      if(haveMotion && !manualMode){ /* auto */ }
+    }).catch(()=>showError());
+    requestAnimationFrame(scanLoop);
+  }
+
+  async function onStart(){
+    setMode('scan');
+    resetScanState();
+    manualMode=false;
+    manualHint.hidden=true;
+
+    const motionP=beginMotion();
+    const camP=beginCamera();
+
+    let camOk=false;
+    try{ camOk=await camP; }catch(e){ camOk=false; }
+    if(!camOk){ showError(); return; }
+
+    let motionOk=false;
+    try{ motionOk=await motionP; }catch(e){ motionOk=false; }
+    haveMotion=motionOk;
+
+    if(!motionOk){ startManual(); }
+
+    scanning=true;
+    requestAnimationFrame(scanLoop);
+    keepAwake();
+  }
+
+  function startManual(){
+    manualMode=true;
+    manualHint.hidden=false;
+    titleEl.innerHTML='폰을 조금씩<br>돌려 가며 촬영';
+    noteEl.textContent='0 / '+MANUAL_STEPS+' 프레임';
+    doneBtn.textContent='촬영';
+    doneBtn.disabled=false;
+    updateScanUI();
+  }
+
+  async function keepAwake(){
+    try{
+      if('wakeLock' in navigator && !wakeLock){
+        wakeLock=await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release',()=>{ wakeLock=null; });
+      }
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible' && mode==='scan') keepAwake();
+  });
+
+  function showError(){
+    setMode('error');
+    stopCamera();
+  }
+
+  /* ---------------- save ---------------- */
+  function saveImage(){
+    if(!mainView) return;
+    try{ mainView.render(viewYaw,viewPitch,viewFov); }catch(e){}
+    const url=sceneCv.toDataURL('image/png');
+    const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||
+      (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    if(isIOS){
+      $('saveImg').src=url;
+      $('saveWrap').hidden=false;
+      return;
+    }
+    const a=document.createElement('a');
+    a.href=url; a.download='roomify-'+Date.now()+'.png';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>a.remove(),1000);
+    toast('이미지를 저장했어요');
+  }
+
+  /* ---------------- listeners ---------------- */
+  $('startBtn').addEventListener('click',onStart);
+  $('retryBtn').addEventListener('click',()=>{ onStart(); });
+  $('backBtn').addEventListener('click',()=>{ setMode('intro'); });
+  doneBtn.addEventListener('click',()=>{
+    if(manualMode){
+      if(frames>=MANUAL_STEPS){ finishScan(); return; }
+      manualCapture();
+      return;
+    }
+    if(frames>=3) finishScan();
+  });
+  // 수동 모드: 화면 탭으로도 촬영
+  scanEl.addEventListener('click',e=>{
+    if(!manualMode||mode!=='scan') return;
+    if(e.target.closest('#doneBtn')) return;
+    manualCapture();
+  });
+  $('retakeBtn').addEventListener('click',()=>{
+    stopCamera();
+    backToScan();
+  });
+  $('saveBtn').addEventListener('click',saveImage);
+  $('infoBtn').addEventListener('click',()=>{ sheetEl.hidden=false; });
+  gyroBtn.addEventListener('click',()=>{
+    if(gyroOn){ gyroOn=false; gyroBtn.classList.remove('on'); toast('자이로를 껐어요'); return; }
+    if(enableGyro()) toast('폰을 움직여 둘러보세요');
+  });
+  sheetEl.addEventListener('click',e=>{ if(e.target.matches('[data-close]')) sheetEl.hidden=true; });
+  $('saveClose').addEventListener('click',()=>{ $('saveWrap').hidden=true; });
+  window.addEventListener('orientationchange',()=>{ /* 자이로 보정은 매 프레임 화면각 반영 */ });
+
+  // 디버그 훅 (테스트용)
+  window.__r = {
+    eqCanvas:eqCanvas, frameCanvas:frameCanvas, projectFrame:projectFrame,
+    state:()=>({mode,frames,curYaw,curPitch,heading0,manualMode,progress}),
+    grab:()=>grabFrame(),
+    reset:resetPanorama,
+    paint:(img,w,h,yaw,pitch)=>{ projectFrame(img,w,h,yaw,pitch); eqCtx.putImageData(eqData,0,0); eqDirty=true; },
+    setFrames:n=>{ frames=n; updateScanUI(); },
+    enterViewer:enterViewer
+  };
+
+  // 첫 화면 준비
+  setMode('intro');
+  window.addEventListener('error',e=>{ console.error('app error:',e.message); });
+})();
+</script>
+</body>
+</html>
