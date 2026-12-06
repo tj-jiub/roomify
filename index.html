@@ -161,6 +161,58 @@
   .viewer-buttons{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:center;}
   .viewer-buttons .btn{padding:12px 16px;font-size:13.5px;}
 
+  /* ---------- intro import ---------- */
+  .import-row{display:flex;flex-direction:column;gap:9px;}
+  .btn.quiet{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.2);color:rgba(244,244,245,.92);font-weight:500;}
+  .import-note{font-size:11.5px;line-height:1.5;color:rgba(244,244,245,.45);text-align:center;}
+  #intro.drag::after{
+    content:"파일을 여기에 놓아 주세요";position:absolute;inset:14px;z-index:5;
+    display:flex;align-items:center;justify-content:center;border:1.5px dashed rgba(255,200,87,.7);border-radius:20px;
+    background:rgba(10,10,11,.72);color:var(--amber);font-size:15px;font-weight:600;
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none;
+  }
+
+  /* ---------- model import viewer ---------- */
+  #model{background:#0a0a0b;}
+  #mcanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+  .model-ui{
+    position:absolute;inset:0;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 18px);
+  }
+  .model-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .model-card{
+    min-width:0;max-width:calc(100vw - 130px);background:rgba(0,0,0,.44);border:1px solid rgba(255,255,255,.12);
+    border-radius:14px;padding:9px 12px;pointer-events:auto;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  }
+  .model-name{font-size:13px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .model-stats{font-family:var(--mono);font-size:9.5px;letter-spacing:.11em;color:var(--dim);margin-top:4px;white-space:nowrap;}
+  .model-stats b{color:var(--amber);font-weight:500;}
+  .model-actions{display:flex;gap:8px;flex:none;pointer-events:auto;}
+  .model-bottom{display:flex;flex-direction:column;gap:12px;align-items:center;}
+  .model-hint{font-size:12.5px;color:rgba(255,255,255,.68);text-align:center;transition:opacity .7s ease;}
+  .model-bottom .btn{padding:11px 15px;font-size:13px;pointer-events:auto;}
+
+  .model-loading{
+    position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:rgba(10,10,11,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+  .model-loading .pct{font-family:var(--mono);font-size:28px;letter-spacing:.01em;color:var(--fg);}
+  .model-loading .pct small{font-size:13px;color:var(--dim);margin-left:2px;}
+  .model-loading .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;}
+  .loadbar{width:190px;height:2px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;}
+  .loadbar i{display:block;height:100%;width:0%;background:var(--amber);transition:width .18s ease;}
+
+  #mtoast{
+    position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:120;
+    transform:translate(-50%,8px);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;
+    background:rgba(26,26,30,.96);border:1px solid rgba(255,255,255,.15);border-radius:13px;
+    padding:11px 16px;font-size:13px;line-height:1.45;color:var(--fg);text-align:center;
+    max-width:min(86vw,420px);box-shadow:0 10px 34px rgba(0,0,0,.5);
+  }
+  #mtoast.show{opacity:1;transform:translate(-50%,0);}
+
   /* ---------- error ---------- */
   #err{
     display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;
@@ -170,16 +222,16 @@
   #err p{margin:0;font-size:14px;line-height:1.6;color:var(--dim);max-width:24em;}
 
   /* ---------- sheet ---------- */
-  #sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;}
-  #sheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
-  #sheet .card{
+  #sheet,#bigSheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;}
+  #sheet .backdrop,#bigSheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
+  #sheet .card,#bigSheet .card{
     position:relative;width:100%;max-width:520px;background:#131316;border-top-left-radius:22px;border-top-right-radius:22px;
     border-top:1px solid rgba(255,255,255,.12);padding:24px 24px calc(env(safe-area-inset-bottom) + 26px);
     animation:up .28s cubic-bezier(.2,.8,.3,1);
   }
   @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
-  #sheet h3{margin:0 0 14px;font-size:17px;font-weight:600;}
-  #sheet p{margin:0 0 10px;font-size:13.5px;line-height:1.65;color:rgba(244,244,245,.78);}
+  #sheet h3,#bigSheet h3{margin:0 0 14px;font-size:17px;font-weight:600;}
+  #sheet p,#bigSheet p{margin:0 0 10px;font-size:13.5px;line-height:1.65;color:rgba(244,244,245,.78);}
   #sheet .mono{display:block;margin:16px 0 18px;}
   #saveWrap{position:fixed;inset:0;z-index:80;background:#0a0a0b;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:16px;padding:24px;}
@@ -193,7 +245,7 @@
 <section id="intro" class="screen">
   <div class="brand">
     <span class="brand-dot"></span>
-    <span class="mono" style="color:rgba(255,255,255,.6)">ROOM CAPTURE / v1</span>
+    <span class="mono" style="color:rgba(255,255,255,.6)">ROOM CAPTURE / v2</span>
   </div>
 
   <div class="intro-mid">
@@ -208,6 +260,13 @@
 
   <div class="intro-bottom">
     <button id="startBtn" class="btn amber" style="width:100%;padding:18px;font-size:16px">촬영 시작</button>
+    <div class="import-row">
+      <button id="importBtn" class="btn quiet" style="width:100%;padding:15px;font-size:14.5px" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        스캔 불러오기
+      </button>
+      <div class="import-note">Polycam 같은 스캐너 앱에서 내보낸 PLY·OBJ·GLB 파일을 열어 볼 수 있어요.</div>
+    </div>
     <div class="privacy">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
       영상은 서버로 보내지 않아요 — 전부 기기 안에서 처리돼요.
@@ -281,6 +340,54 @@
     </div>
   </div>
 </section>
+
+<!-- model import viewer -->
+<section id="model" class="screen" hidden>
+  <canvas id="mcanvas"></canvas>
+
+  <div id="mLoading" class="model-loading">
+    <div class="pct"><span id="mPct">0</span><small>%</small></div>
+    <div class="loadbar"><i id="mLoadBar"></i></div>
+    <div class="lbl" id="mLoadLbl">READING</div>
+  </div>
+
+  <div class="model-ui">
+    <div class="model-top">
+      <div class="model-card">
+        <div class="model-name" id="mName">—</div>
+        <div class="model-stats" id="mStats">TRI <b>0</b> · VTX <b>0</b></div>
+      </div>
+      <div class="model-actions">
+        <button class="icon-btn" id="mOtherBtn" title="다른 파일" aria-label="다른 파일">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h7A1.5 1.5 0 0 1 19 9.5v8A1.5 1.5 0 0 1 17.5 19h-13A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/></svg>
+        </button>
+        <button class="icon-btn" id="mCloseBtn" title="닫기" aria-label="닫기">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="model-bottom">
+      <div class="model-hint" id="mHint">한 손가락 회전 · 두 손가락 확대/이동</div>
+      <button class="btn small" id="mInsideBtn">안에서 보기</button>
+    </div>
+  </div>
+</section>
+
+<!-- big file confirm -->
+<div id="bigSheet" hidden>
+  <div class="backdrop" data-bigclose></div>
+  <div class="card">
+    <h3>큰 파일이에요</h3>
+    <p id="bigCopy">로딩에 시간이 걸릴 수 있어요.</p>
+    <p class="mono" id="bigName">—</p>
+    <button class="btn amber" id="bigGo" style="width:100%">계속 불러오기</button>
+    <button class="btn small" id="bigCancel" style="width:100%;margin-top:8px;border-color:transparent;background:transparent;color:var(--dim)">취소</button>
+  </div>
+</div>
+
+<input id="scanFile" type="file" accept=".ply,.obj,.glb,application/octet-stream" hidden>
+<div id="mtoast"></div>
 
 <!-- error -->
 <section id="err" class="screen" hidden>
@@ -1077,6 +1184,405 @@
   setMode('intro');
   window.addEventListener('error',e=>{ console.error('app error:',e.message); });
 })();
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/"
+  }
+}
+</script>
+<script type="module">
+/* roomify — 3D 스캔 임포트 뷰어 (three.js r160, vendor/ 벤더링) */
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { PLYLoader } from './vendor/PLYLoader.js';
+import { OBJLoader } from './vendor/OBJLoader.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+
+const SOFT_MAX = 80 * 1024 * 1024;
+const EXT_OK = ['ply', 'obj', 'glb'];
+const $ = id => document.getElementById(id);
+
+const introEl = $('intro'), modelEl = $('model'), canvas = $('mcanvas');
+const fileInput = $('scanFile'), importBtn = $('importBtn');
+const nameEl = $('mName'), statsEl = $('mStats'), hintEl = $('mHint');
+const loadEl = $('mLoading'), pctEl = $('mPct'), barEl = $('mLoadBar'), loadLbl = $('mLoadLbl');
+const toastEl = $('mtoast'), bigSheet = $('bigSheet');
+
+let renderer = null, scene = null, camera = null, controls = null;
+let root = null, raf = 0, running = false, loading = false, pendingFile = null;
+
+/* ---------------- helpers ---------------- */
+function toast(msg, ms) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toastEl.classList.remove('show'), ms || 3400);
+}
+const twoFrames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.round(b / 1024) + 'KB';
+const extOf = name => (String(name || '').split('.').pop() || '').toLowerCase();
+
+function setProgress(p, label) {
+  const v = Math.max(0, Math.min(1, p));
+  pctEl.textContent = String(Math.round(v * 100));
+  barEl.style.width = (v * 100).toFixed(1) + '%';
+  if (label) loadLbl.textContent = label;
+}
+
+/* ---------------- viewer setup ---------------- */
+function initViewer() {
+  if (renderer) return;
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0a0b);
+
+  camera = new THREE.PerspectiveCamera(55, 1, 0.01, 1000);
+  camera.position.set(0, 0, 3);
+
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.rotateSpeed = 0.85;
+  controls.zoomSpeed = 0.9;
+  controls.panSpeed = 0.85;
+  controls.screenSpacePanning = true;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x33333c, 2.1));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  key.position.set(1, 1.7, 1.2);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffeedd, 1.0);
+  fill.position.set(-1.3, 0.5, -1.0);
+  scene.add(fill);
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 260));
+}
+
+function resize() {
+  if (!renderer) return;
+  const w = canvas.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || window.innerHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function loop() {
+  if (!running) return;
+  raf = requestAnimationFrame(loop);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+/* ---------------- fit / stats ---------------- */
+function fitToObject(obj) {
+  const box = new THREE.Box3().setFromObject(obj);
+  if (box.isEmpty()) throw new Error('빈 모델 — 지오메트리가 없어요');
+  const finite = [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z].every(Number.isFinite);
+  if (!finite) throw new Error('손상된 좌표 — 좌표에 NaN이 있어요');
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const radius = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+
+  camera.near = Math.max(radius * 0.004, 0.0005);
+  camera.far = radius * 200;
+  // 세로 화면에서는 가로 화각이 훨씬 좁으니 둘 중 좁은 쪽에 맞춰 거리 계산
+  const vFov = camera.fov * Math.PI / 180;
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (camera.aspect || 1));
+  const fitFov = Math.min(vFov, hFov);
+  const dist = Math.max(sphere.radius / Math.sin(fitFov / 2) * 1.12, radius * 1.1);
+  const dir = new THREE.Vector3(0.62, 0.45, 0.72).normalize();
+  camera.position.copy(center).addScaledVector(dir, dist);
+  camera.updateProjectionMatrix();
+
+  controls.target.copy(center);
+  controls.minDistance = Math.max(radius * 0.008, 0.0001);   // 메시 안쪽까지 들어갈 수 있게
+  controls.maxDistance = radius * 16;
+  controls.update();
+
+  obj.traverse(o => {
+    if (o.isPoints && o.material) {
+      o.material.size = radius * 0.0035;
+      o.material.sizeAttenuation = true;
+    }
+  });
+  return { size, center, radius };
+}
+
+function countStats(obj) {
+  let tri = 0, vtx = 0;
+  obj.traverse(o => {
+    const g = o.geometry;
+    if (!g || !g.getAttribute) return;
+    const pos = g.getAttribute('position');
+    if (pos) vtx += pos.count;
+    if (o.isMesh) tri += g.index ? g.index.count / 3 : (pos ? pos.count / 3 : 0);
+  });
+  return { tri: Math.round(tri), vtx };
+}
+
+function showStats(file, stats) {
+  nameEl.textContent = file.name;
+  statsEl.innerHTML = 'TRI <b>' + stats.tri.toLocaleString('ko-KR') + '</b> · VTX <b>' + stats.vtx.toLocaleString('ko-KR') + '</b>';
+}
+
+/* ---------------- file reading / parsing ---------------- */
+function readFile(file, asText, onProgress) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onprogress = e => { if (e.lengthComputable && e.total) onProgress(e.loaded / e.total); };
+    fr.onerror = () => reject(fr.error || new Error('파일을 읽을 수 없어요'));
+    fr.onload = () => resolve(fr.result);
+    if (asText) fr.readAsText(file); else fr.readAsArrayBuffer(file);
+  });
+}
+
+function buildPLY(data) {
+  const geo = new PLYLoader().parse(data);
+  if (!geo || !geo.getAttribute('position') || !geo.getAttribute('position').count) throw new Error('빈 PLY');
+  const hasColor = !!geo.getAttribute('color');
+  if (!geo.getAttribute('normal') && geo.index) geo.computeVertexNormals();
+
+  if (!geo.index) {
+    // 면이 없는 스캔 = 포인트 클라우드
+    const mat = new THREE.PointsMaterial({
+      color: hasColor ? 0xffffff : 0xc8ccd4,
+      vertexColors: hasColor,
+      size: 0.01, sizeAttenuation: true
+    });
+    return new THREE.Points(geo, mat);
+  }
+  const mat = new THREE.MeshStandardMaterial({
+    color: hasColor ? 0xffffff : 0xb8bcc6,
+    vertexColors: hasColor,
+    roughness: 0.94, metalness: 0.0,
+    side: THREE.DoubleSide
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
+function buildOBJ(text) {
+  const group = new OBJLoader().parse(text);
+  let meshes = 0;
+  group.traverse(o => {
+    if (!o.isMesh) return;
+    meshes++;
+    const g = o.geometry;
+    if (g && !g.getAttribute('normal')) g.computeVertexNormals();
+    const hasColor = !!(g && g.getAttribute('color'));
+    o.material = new THREE.MeshStandardMaterial({
+      color: hasColor ? 0xffffff : 0xb8bcc6,
+      vertexColors: hasColor,
+      roughness: 0.9, metalness: 0.0,
+      side: THREE.DoubleSide
+    });
+  });
+  if (!meshes) throw new Error('빈 OBJ');
+  return group;
+}
+
+function buildGLB(buffer) {
+  return new Promise((resolve, reject) => {
+    new GLTFLoader().parse(buffer, '', gltf => {
+      const s = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+      if (!s) return reject(new Error('빈 glTF'));
+      s.traverse(o => {
+        if (o.isMesh && o.geometry && !o.geometry.getAttribute('normal')) o.geometry.computeVertexNormals();
+      });
+      resolve(s);
+    }, err => reject(err || new Error('glTF 해석 실패')));
+  });
+}
+
+/* ---------------- model lifecycle ---------------- */
+function disposeTree(obj) {
+  obj.traverse(n => {
+    if (n.geometry && n.geometry.dispose) n.geometry.dispose();
+    const mats = Array.isArray(n.material) ? n.material : (n.material ? [n.material] : []);
+    mats.forEach(m => {
+      ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach(k => {
+        if (m[k] && m[k].dispose) m[k].dispose();
+      });
+      if (m.dispose) m.dispose();
+    });
+  });
+}
+
+function clearModel() {
+  if (root && scene) { scene.remove(root); disposeTree(root); }
+  root = null;
+}
+
+async function loadModelFile(file) {
+  if (loading) return;
+  const ext = extOf(file.name);
+  if (!EXT_OK.includes(ext)) {
+    toast('지원하지 않는 형식이에요 — PLY·OBJ·GLB로 내보내 주세요');
+    fileInput.value = '';
+    return;
+  }
+
+  loading = true;
+  fileInput.value = '';
+  introEl.hidden = true;
+  modelEl.hidden = false;
+  nameEl.textContent = file.name;
+  statsEl.innerHTML = 'TRI <b>0</b> · VTX <b>0</b>';
+  hintEl.style.opacity = '1';
+  setProgress(0, 'READING');
+  loadEl.hidden = false;
+
+  try {
+    initViewer();
+    resize();
+    await twoFrames();
+
+    const data = await readFile(file, ext === 'obj', p => setProgress(p * 0.82, 'READING'));
+    setProgress(0.9, ext === 'glb' ? 'PARSING GLB' : 'PARSING ' + ext.toUpperCase());
+    await twoFrames();
+
+    let obj;
+    if (ext === 'ply') obj = buildPLY(data);
+    else if (ext === 'obj') obj = buildOBJ(String(data));
+    else obj = await buildGLB(data);
+
+    clearModel();
+    setProgress(0.98, 'FITTING');
+    fitToObject(obj);
+    root = obj;
+    scene.add(root);
+    showStats(file, countStats(root));
+
+    setProgress(1, 'READY');
+    await twoFrames();
+    loadEl.hidden = true;
+
+    loading = false;
+    running = true;
+    cancelAnimationFrame(raf);
+    loop();
+
+    hintEl.textContent = '한 손가락 회전 · 두 손가락 확대/이동';
+    setTimeout(() => { if (!loading) hintEl.style.opacity = '0'; }, 3200);
+  } catch (err) {
+    loading = false;
+    console.error('[roomify import]', err);
+    loadEl.hidden = true;
+    const msg = String((err && err.message) || err || '');
+    let friendly = '불러오지 못했어요 — 파일이 손상되었거나 형식이 맞지 않아요.';
+    if (/memory|alloc|Array buffer|allocation/i.test(msg)) friendly = '파일이 너무 커요 — 메모리가 부족해요. 더 작은 스캔으로 시도해 주세요.';
+    else if (/WebGL|context/i.test(msg)) friendly = '이 브라우저에서는 3D 뷰를 열 수 없어요.';
+    else if (/빈 |empty/i.test(msg)) friendly = '모델 데이터가 비어 있어요 — 다시 내보내 주세요.';
+    toast(friendly, 4600);
+    if (!root) { modelEl.hidden = true; introEl.hidden = false; }
+    else { running = true; cancelAnimationFrame(raf); loop(); }
+  }
+}
+
+function closeModel() {
+  loading = false;
+  running = false;
+  cancelAnimationFrame(raf);
+  clearModel();
+  loadEl.hidden = true;
+  toastEl.classList.remove('show');
+  modelEl.hidden = true;
+  introEl.hidden = false;
+  fileInput.value = '';
+}
+
+function insideView() {
+  if (!root) return;
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const r = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+  // 방 안 구석으로 들어가 비스듬히 바라본다 (바닥·두 벽이 함께 보이게)
+  camera.position.set(box.max.x - size.x * 0.15, box.min.y + size.y * 0.5, box.max.z - size.z * 0.15);
+  controls.target.set(box.min.x + size.x * 0.25, box.min.y + size.y * 0.45, box.min.z + size.z * 0.25);
+  controls.update();
+  hintEl.textContent = '방 안에서 보는 중 — 돌려서 둘러보세요';
+  hintEl.style.opacity = '1';
+  setTimeout(() => { hintEl.style.opacity = '0'; }, 2600);
+}
+
+/* ---------------- events ---------------- */
+importBtn.disabled = false;
+importBtn.addEventListener('click', () => fileInput.click());
+$('mOtherBtn').addEventListener('click', () => fileInput.click());
+$('mCloseBtn').addEventListener('click', closeModel);
+$('mInsideBtn').addEventListener('click', insideView);
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files && fileInput.files[0];
+  if (f) handleFile(f);
+});
+
+function handleFile(file) {
+  if (!file) return;
+  const ext = extOf(file.name);
+  if (!EXT_OK.includes(ext)) {
+    toast('지원하지 않는 형식이에요 — PLY·OBJ·GLB로 내보내 주세요');
+    fileInput.value = '';
+    return;
+  }
+  if (file.size > SOFT_MAX) {
+    pendingFile = file;
+    $('bigName').textContent = file.name + ' · ' + fmtSize(file.size);
+    $('bigCopy').textContent = '큰 파일이에요 — 로딩에 시간이 걸릴 수 있어요. 계속할까요?';
+    bigSheet.hidden = false;
+    return;
+  }
+  loadModelFile(file);
+}
+
+$('bigGo').addEventListener('click', () => {
+  bigSheet.hidden = true;
+  const f = pendingFile; pendingFile = null;
+  if (f) loadModelFile(f);
+});
+$('bigCancel').addEventListener('click', () => { bigSheet.hidden = true; pendingFile = null; fileInput.value = ''; });
+bigSheet.addEventListener('click', e => { if (e.target.matches('[data-bigclose]')) { bigSheet.hidden = true; pendingFile = null; } });
+
+// 데스크톱 드래그 앤 드롭
+['dragenter', 'dragover'].forEach(t => introEl.addEventListener(t, e => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+    e.preventDefault();
+    introEl.classList.add('drag');
+  }
+}));
+['dragleave', 'dragend'].forEach(t => introEl.addEventListener(t, () => introEl.classList.remove('drag')));
+introEl.addEventListener('drop', e => {
+  e.preventDefault();
+  introEl.classList.remove('drag');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+// 테스트 훅
+window.__m = {
+  state: () => ({
+    modelShown: !modelEl.hidden,
+    loading, running,
+    name: nameEl.textContent,
+    stats: countStats(root || new THREE.Object3D()),
+    camera: camera ? camera.position.toArray().map(n => +n.toFixed(3)) : null,
+    bufferSize: renderer ? renderer.getSize(new THREE.Vector2()).toArray() : null
+  }),
+  close: closeModel
+};
 </script>
 </body>
 </html>
