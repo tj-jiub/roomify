@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="roomify-version" content="4">
+<meta name="roomify-version" content="5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -181,7 +181,7 @@
 <div id="intro" class="screen">
   <header class="intro-head">
     <div class="wordmark">ROOMIFY</div>
-    <div class="tag">STRUCTURE SCAN · V4</div>
+    <div class="tag">STRUCTURE SCAN · V5</div>
   </header>
   <main class="intro-body">
     <canvas id="introViz"></canvas>
@@ -264,7 +264,11 @@ const CAM_H = 1.34;
 const H_WALL = 2.45;
 
 const gridState = new Uint8Array(GRID*GRID);   // 0 미지 · 1 자유 · 2 벽
-const wallMask  = new Uint8Array(GRID*GRID);   // 표시용 벽/경계 픽셀
+
+/* 벽 점 지도 — 5cm 격자 해시에 누적. 직선 피팅의 원료 */
+const PMAP = 0.05;
+const pMap = new Map();                        // "i,j" -> {x,z,w,n}
+const pKey = (i,j) => i + ',' + j;
 
 const S = {
   mode:'intro',
@@ -274,8 +278,10 @@ const S = {
   x:0, z:0,
   walked:0, edges:0, freeN:0, wallN:0,
   startedAt:0, lastStepAt:0, lastAnalyze:0, lastMap:0, lastStats:0,
+  poseAt:0,
   gridDirty:true,
   path:[[0,0]],
+  walls:[], wallVer:0, points:0,
 };
 
 /* ───────────────────────── 인트로 비주얼 ───────────────────────── */
@@ -483,6 +489,7 @@ function onOrient(e){
   }
   if (h !== null){
     S.gyro = true;
+    S.poseAt = performance.now();
     const target = rad(h);
     let d = ((target - S.yaw + Math.PI*3) % TAU) - Math.PI;
     S.yaw += d * 0.28;
@@ -491,7 +498,7 @@ function onOrient(e){
     if (typeof e.beta === 'number' && isFinite(e.beta)){
       S.pitch = rad(clamp(90 - e.beta, -35, 35));
     }
-    A.horizon = clamp(0.5 + S.pitch/FOV_V, 0.16, 0.88);
+    A.horizon = clamp(0.5 - Math.tan(S.pitch)/(2*Math.tan(FOV_V/2)), 0.03, 0.97);
   }
 }
 
@@ -518,6 +525,7 @@ function step(){
   S.x += Math.sin(S.yaw)*st;
   S.z += -Math.cos(S.yaw)*st;
   S.walked += st;
+  S.stepAt = performance.now();
   S.path.push([S.x, S.z]);
   if (S.path.length > 2400) S.path.splice(1, 1);
   markFreeAround(S.x, S.z);
@@ -774,82 +782,460 @@ function markFreeAround(wx, wz){
     }
   }
 }
-let lastCarve = 0;
+
+function markWallCell(wx, wz){
+  const i = Math.round(wx/CELL) + GC;
+  const j = Math.round(wz/CELL) + GC;
+  if (i<2 || j<2 || i>=GRID-2 || j>=GRID-2) return;
+  const idx = j*GRID+i;
+  if (gridState[idx] === 0){ gridState[idx] = 2; S.wallN++; S.gridDirty = true; }
+}
+
+/* --------------------------------- 벽 점 → 직선 --------------------------------- */
+let lastCarve = 0, carveYaw = 0, carveAt = 0;
+
+function paintRay(dx, dz, upto){
+  const steps = Math.max(1, Math.floor(upto/(CELL*0.6)));
+  for (let s=1; s<=steps; s++){
+    const r = upto*(s/steps);
+    markFree(S.x + dx*r, S.z + dz*r);
+  }
+}
+
+/* 검출된 벽 점을 5cm 해시에 누적 (평균 위치 갱신) */
+function addWallPoint(x, z, w){
+  const key = Math.round(x/PMAP) + ',' + Math.round(z/PMAP);
+  let p = pMap.get(key);
+  if (!p){ p = {x, z, w:0, n:0, t0:0, t1:0}; pMap.set(key, p); }
+  const a = p.n < 3 ? 0.6 : 0.2;
+  p.x += (x - p.x)*a;
+  p.z += (z - p.z)*a;
+  p.w += w; p.n++;
+  const now = performance.now();
+  if (p.n === 1) p.t0 = now;
+  p.t1 = now;
+}
+
 function carve(now){
   if (now - lastCarve < 120) return;
-  lastCarve = now;
+  // 자세를 아직 모르면(센서 첫 값 전) 캐빙하지 않는다 — pitch 0으로 찍으면 거리가 틀린다
+  if (!S.poseAt && now - S.startedAt < 1200) return;
+  // 방금 걸음으로 자세가 점프했다면 그 전에 찍힌 프레임은 쓰지 않는다
+  if (now - (S.stepAt || 0) < 220) return;
+  const dt = Math.max(0.08, (now - carveAt)/1000);
+  const dyaw = Math.abs(((S.yaw - carveYaw + Math.PI*3) % TAU) - Math.PI);
+  lastCarve = now; carveYaw = S.yaw; carveAt = now;
+  if (dyaw > rad(45)*dt) return;          // 빠르게 도는 중: 흐릿한 프레임은 쓰지 않는다
+
   const aw = A.aw, ah = A.ah;
   if (!aw) return;
   if (Math.abs(S.pitch) > rad(34)) return;
 
-  const fovH = 2*Math.atan(Math.tan(FOV_V/2)*(aw/ah));
-  const hy = A.horizon * ah;
   const focal = (ah/2)/Math.tan(FOV_V/2);
+  const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+  const fx = Math.sin(S.yaw), fz = -Math.cos(S.yaw);   // 정면
+  const rx = Math.cos(S.yaw), rz = Math.sin(S.yaw);    // 오른쪽
+  const hy = ah/2 - focal*Math.tan(S.pitch);           // 수평선 행
+  const limit = Math.max(hy + 4, ah*0.30);
   const N = 44;
-  const dist = new Float32Array(N);
+  const det = new Uint8Array(N);
+  const pxs = new Float32Array(N), pzs = new Float32Array(N);
+  const stg = new Float32Array(N);
+  const dirs = [];
 
   for (let k=0; k<N; k++){
-    const x = clamp(Math.round((k+0.5)/N*aw), 1, aw-2);
-    const limit = Math.max(hy + 3, ah*0.46);
-    const vals = [];
+    const xc = clamp(Math.round((k+0.5)/N*aw), 1, aw-2);
+    const u = (xc - aw/2)/focal;
+    const dl = Math.hypot(u, 1) || 1;                  // 수평 방향 (수평선 기준)
+    dirs.push([(u*rx + cp*fx)/dl, (u*rz + cp*fz)/dl]);
+
     let best = 0, row = -1;
+    const vals = [];
     for (let y=ah-2; y>limit; y--){
-      const g = Math.abs(A.gy[y*aw+x]) + Math.abs(A.gy[y*aw+x-1]) + Math.abs(A.gy[y*aw+x+1]);
+      const g = Math.abs(A.gy[y*aw+xc]) + Math.abs(A.gy[y*aw+xc-1]) + Math.abs(A.gy[y*aw+xc+1]);
       vals.push(g);
       if (g > best){ best = g; row = y; }
     }
     vals.sort((a,b)=>a-b);
-    const med = vals.length ? vals[(vals.length/2)|0] : 0;
+    const med = vals.length ? vals[(vals.length>>1)] : 0;
     if (best > 130 && best > med*3.2 && row > hy + 2){
-      dist[k] = clamp((CAM_H*focal)/(row-hy), 0.45, 5.5);
-    } else {
-      dist[k] = 2.0;
-    }
-  }
-
-  // 이웃 5열 중앙값 스무딩 (튀는 값 억제)
-  const sm = new Float32Array(N);
-  for (let k=0; k<N; k++){
-    const w = [];
-    for (let q=k-2; q<=k+2; q++) w.push(dist[clamp(q,0,N-1)]);
-    w.sort((a,b)=>a-b);
-    sm[k] = w[2];
-  }
-
-  for (let k=0; k<N; k++){
-    const ang = ((k+0.5)/N - 0.5) * fovH * 0.98;
-    const dx = Math.sin(S.yaw + ang);
-    const dz = -Math.cos(S.yaw + ang);
-    const d = sm[k];
-    const steps = Math.max(2, Math.floor((d-0.12)/(CELL*0.6)));
-    for (let s=1; s<=steps; s++){
-      const r = (d-0.12) * (s/steps);
-      markFree(S.x + dx*r, S.z + dz*r);
-    }
-  }
-}
-
-/* 표시용 벽/경계 마스크 — 자유 공간의 테두리와 감지된 벽 */
-function buildWallMask(){
-  wallMask.fill(0);
-  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
-  for (let j=1; j<GRID-1; j++){
-    const row = j*GRID;
-    for (let i=1; i<GRID-1; i++){
-      const idx = row+i;
-      const s = gridState[idx];
-      if (s === 2){ wallMask[idx] = 1; continue; }
-      if (s !== 1) continue;
-      for (const [di,dj] of dirs){
-        const a = idx + di + dj*GRID;
-        if (gridState[a] === 0){
-          wallMask[a] = 1;
-          const b = idx + 2*di + 2*dj*GRID;
-          if (gridState[b] === 0) wallMask[b] = 1;
+      // 화소 광선을 바닥까지 되돌린다 — 기울어진 카메라도 정확한 핀홀 역투영
+      const v = -(row - ah/2)/focal;
+      const Dy = v*cp - sp;
+      if (Dy < -1e-4){
+        const t = -CAM_H/Dy;
+        const B = v*sp + cp;
+        let wx_ = S.x + t*(u*rx + B*fx);
+        let wz_ = S.z + t*(u*rz + B*fz);
+        const hd = Math.hypot(wx_ - S.x, wz_ - S.z);
+        if (hd > 0.3){
+          det[k] = 1; stg[k] = best;
+          if (hd > 5.5){
+            // 상한을 넘은 접합선은 벽으로 확정하지 않는다 (자유공간만 상한까지)
+            const r0 = 5.5/hd;
+            wx_ = S.x + (wx_ - S.x)*r0;
+            wz_ = S.z + (wz_ - S.z)*r0;
+            det[k] = 2;
+          }
+          pxs[k] = wx_; pzs[k] = wz_;
         }
       }
     }
   }
+
+
+  if (window.__cz){ let md=0; for(let k=0;k<N;k++) if(det[k]){ const dd=Math.hypot(pxs[k]-S.x,pzs[k]-S.z); if(dd>md)md=dd; }
+    window.__cz.push([+S.z.toFixed(2), +video.currentTime.toFixed(2), +md.toFixed(2)]); }
+
+  for (let k=0; k<N; k++){
+    if (det[k]){
+      const vx = pxs[k] - S.x, vz = pzs[k] - S.z;
+      const hd = Math.hypot(vx, vz) || 1e-6;
+      // 벽 앞까지만 자유공간 (상한을 넘은 열은 짧게만 — 옆으로 새는 부채꼴 방지)
+      let upto = det[k] === 2 ? Math.min(hd - 0.06, 2.5) : hd - 0.06;
+      if (S.walls.length){
+        for (let r = 0.25; r < upto - 0.08; r += 0.1){
+          if (nearWall(S.x + vx/hd*r, S.z + vz/hd*r, 0.07)){ upto = Math.max(0.15, r - 0.06); break; }
+        }
+      }
+      if (hd > 0.12) paintRay(vx/hd, vz/hd, upto);
+      if (det[k] === 1){
+        // 접합선 자체를 벽 점으로
+        addWallPoint(pxs[k], pzs[k], clamp(stg[k]/260, 0.5, 2));
+        // 벽 뒤 한 칸은 벽
+        markWallCell(S.x + vx/hd*(hd + 0.05), S.z + vz/hd*(hd + 0.05));
+      }
+    } else {
+      // 벽이 안 잡힌 열: 2m를 자유공간으로 칠하지 않는다. 발밑만.
+      paintRay(dirs[k][0], dirs[k][1], 0.85);
+    }
+  }
+}
+/* ───────────────────────── 직선 벽 피팅 (400ms) ───────────────────────── */
+const FIT = { th:0, hist:new Float32Array(90) };
+const FBIN = 0.04;          // 오프셋 히스토그램 빈 (4cm)
+const GAP_SPLIT = 0.5;      // 접선 방향으로 이만큼 끊기면 다른 세그먼트
+const MIN_SEG = 0.3;        // 최소 벽 길이
+const ASSIGN_R = 0.09;      // 점 → 직선 배정 반경
+let lastFit = 0;
+let PEND = new Map();
+
+/* 한 축의 오프셋 히스토그램에서 직선 후보를 뽑는다 */
+function peakOffsets(vals, ws, minW, ratio){
+  let lo = Infinity, hi = -Infinity;
+  for (let i=0;i<vals.length;i++){ const v = vals[i]; if (v<lo) lo=v; if (v>hi) hi=v; }
+  if (!(hi > lo)) return [];
+  const b0 = Math.floor(lo/FBIN), b1 = Math.ceil(hi/FBIN);
+  const nb = b1-b0+1;
+  if (nb < 3 || nb > 4000) return [];
+  const acc = new Float32Array(nb);
+  for (let i=0;i<vals.length;i++){
+    const b = Math.round(vals[i]/FBIN) - b0;
+    if (b >= 0 && b < nb) acc[b] += ws[i];
+  }
+  const sm = new Float32Array(nb);
+  for (let b=0;b<nb;b++){
+    sm[b] = acc[b] + 0.5*(acc[Math.max(0,b-1)] + acc[Math.min(nb-1,b+1)]);
+  }
+  let mx = 0;
+  for (let b=0;b<nb;b++) if (sm[b] > mx) mx = sm[b];
+  if (mx <= 0) return [];
+  const thr = Math.max(minW, mx*ratio);
+  const cand = [];
+  for (let b=1;b<nb-1;b++){
+    if (sm[b] < thr || sm[b] < sm[b-1] || sm[b] < sm[b+1]) continue;
+    cand.push({b, w:sm[b]});
+  }
+  cand.sort((p,q)=>q.w-p.w);
+  const keep = [];
+  for (const c of cand){
+    let dup = false;
+    for (const k of keep) if (Math.abs(k.b - c.b) <= 3){ dup = true; break; }
+    if (!dup) keep.push(c);
+  }
+  const out = keep.map((k) => {
+    const centre = (k.b + b0)*FBIN;
+    let s = 0, w = 0;
+    for (let i=0;i<vals.length;i++){
+      if (Math.abs(vals[i] - centre) <= FBIN*1.6){ s += vals[i]*ws[i]; w += ws[i]; }
+    }
+    return w > 0 ? s/w : centre;
+  });
+  out.sort((a,b)=>a-b);
+  return out;
+}
+
+function fitWalls(now){
+  if (now - lastFit < 400) return;
+  lastFit = now;
+  if (pMap.size < 12) return;
+
+  const px = [], pz = [], pw = [], p0 = [], p1 = [];
+  for (const p of pMap.values()){
+    if (p.n < 2 || (p.t1 - p.t0) < 250) continue;   // 한순간만 본 점은 버린다
+    px.push(p.x); pz.push(p.z); pw.push(Math.min(p.n, 6));
+    p0.push(p.t0); p1.push(p.t1);
+  }
+  const n = px.length;
+  S.points = n;
+  if (n < 10) return;
+
+  /* 1) 방의 기준 각도 θ — 이웃 점 방향을 mod 90°로 투표 */
+  const hist = FIT.hist;
+  for (let i=0;i<90;i++) hist[i] *= 0.8;
+  for (let a=0;a<n;a++){
+    const i0 = Math.round(px[a]/PMAP), j0 = Math.round(pz[a]/PMAP);
+    for (let dj=-2; dj<=2; dj++){
+      for (let di=-2; di<=2; di++){
+        if (di < 0 || (di === 0 && dj <= 0)) continue;
+        const q = pMap.get(pKey(i0+di, j0+dj));
+        if (!q) continue;
+        const dx = q.x - px[a], dz = q.z - pz[a];
+        const L = Math.hypot(dx, dz);
+        if (L < 0.02 || L > 0.18) continue;
+        let m = Math.atan2(dz, dx) % (Math.PI/2);
+        if (m < 0) m += Math.PI/2;
+        const b = Math.min(89, Math.floor(m/(Math.PI/180)));
+        hist[b] += L * Math.min(pw[a], q.n);
+      }
+    }
+  }
+  let bb = -1, bs = 0;
+  for (let b=0;b<90;b++){
+    const s = hist[(b+89)%90]*0.5 + hist[b] + hist[(b+1)%90]*0.5;
+    if (s > bs){ bs = s; bb = b; }
+  }
+  if (bb < 0 || bs <= 0) return;
+  FIT.th = (bb + 0.5)*Math.PI/180;
+  if (bb > 2 && bb < 87){
+    let sw = 0, sa = 0;
+    for (let o=-2;o<=2;o++){
+      const b = bb+o, w = hist[b];
+      sw += w; sa += w*(b + 0.5);
+    }
+    if (sw > 0) FIT.th = (sa/sw)*Math.PI/180;
+  }
+  const th = FIT.th, cs = Math.cos(th), sn = Math.sin(th);
+
+  /* 2) θ 좌표계: u = 벽 방향, v = 수직 */
+  const u = new Float32Array(n), v = new Float32Array(n);
+  for (let a=0;a<n;a++){
+    u[a] =  px[a]*cs + pz[a]*sn;
+    v[a] = -px[a]*sn + pz[a]*cs;
+  }
+  const lv = peakOffsets(v, pw, 12, 0.18);   // v 상수 → u 방향 벽
+  const lu = peakOffsets(u, pw, 12, 0.18);   // u 상수 → v 방향 벽
+
+  /* 3) 점을 가장 가까운 직선에 배정 */
+  const gv = [], gu = [];
+  for (let a=0;a<n;a++){
+    let ci = -1, cd = ASSIGN_R;
+    for (let k=0;k<lv.length;k++){ const d = Math.abs(v[a]-lv[k]); if (d<cd){ cd=d; ci=k; } }
+    let ui = -1, ud = ASSIGN_R;
+    for (let k=0;k<lu.length;k++){ const d = Math.abs(u[a]-lu[k]); if (d<ud){ ud=d; ui=k; } }
+    if (ci >= 0 && (ui < 0 || cd <= ud)){ (gv[ci] = gv[ci] || []).push(a); }
+    else if (ui >= 0){ (gu[ui] = gu[ui] || []).push(a); }
+  }
+
+  /* 4) 직선별로 접선 방향 정렬 → 0.5m 끊김에서 분리 */
+  const segs = [];
+  const pushSegs = (fam, offs, lists) => {
+    for (let k=0;k<offs.length;k++){
+      const list = lists[k];
+      if (!list || list.length < 3) continue;
+      const items = list.map(a => ({t: fam === 0 ? u[a] : v[a], a})).sort((p,q)=>p.t-q.t);
+      let st = 0;
+      for (let i=1;i<=items.length;i++){
+        const gap = i < items.length ? items[i].t - items[i-1].t : Infinity;
+        if (gap > GAP_SPLIT || i === items.length){
+          const t0 = items[st].t, t1 = items[i-1].t;
+          if (i - st >= 3 && t1 - t0 >= MIN_SEG){
+            let ta = Infinity, tb = -Infinity;
+            for (let q=st; q<i; q++){
+              const a = items[q].a;
+              if (p0[a] < ta) ta = p0[a];
+              if (p1[a] > tb) tb = p1[a];
+            }
+            segs.push({fam, off:offs[k], t0, t1, cnt:i-st, ts:tb-ta});
+          }
+          st = i;
+        }
+      }
+    }
+  };
+  pushSegs(0, lv, gv);
+  pushSegs(1, lu, gu);
+  if (!segs.length){ if (!S.walls.length) S.walls = []; return; }
+
+  /* 4.5) 두 수직 벽이 맞닿는 안쪽 구간은 벽이 아니라 '열린 곳'(문/복도 입구)이다 */
+  for (let i=segs.length-1; i>=0; i--){
+    const s = segs[i];
+    const cuts = [];
+    for (const o of segs){
+      if (o.fam === s.fam) continue;
+      if (Math.abs(o.t0 - s.off) < 0.15) cuts.push(o.off);
+      if (Math.abs(o.t1 - s.off) < 0.15) cuts.push(o.off);
+    }
+    if (cuts.length < 2) continue;
+    cuts.sort((p,q)=>p-q);
+    const holes = [];
+    for (let q=1; q<cuts.length; q++){
+      const a0 = cuts[q-1], b0 = cuts[q];
+      if (a0 <= s.t0 + 0.2 || b0 >= s.t1 - 0.2) continue;   // 끝 모서리는 제외
+      if (b0 - a0 < 0.4 || b0 - a0 > 2.0) continue;          // 문 폭 정도만
+      holes.push([a0, b0]);
+    }
+    if (!holes.length) continue;
+    const pieces = [];
+    let cur = s.t0;
+    for (const [h0, h1] of holes){
+      if (h0 - cur >= MIN_SEG) pieces.push({...s, t0:cur, t1:h0});
+      cur = Math.max(cur, h1);
+    }
+    if (s.t1 - cur >= MIN_SEG) pieces.push({...s, t0:cur, t1:s.t1});
+    segs.splice(i, 1, ...pieces);
+  }
+
+  /* 5) 끝점을 수직 직선과의 교차점으로 스냅 (모서리를 각지게) */
+  const snapEnds = (s, ref) => {
+    const perp = s.fam === 0 ? lu : lv;
+    for (const key of ['t0','t1']){
+      let best = s[key], bestD = 0.18;
+      for (const p of perp){
+        const d = Math.abs(p - s[key]);
+        if (d >= bestD) continue;
+        let covers = false;
+        for (const o of ref){
+          if (o.fam === s.fam) continue;
+          if (Math.abs(o.off - p) > 0.03) continue;
+          if (o.t0 - 0.35 <= s.off && o.t1 + 0.35 >= s.off){ covers = true; break; }
+        }
+        if (covers){ best = p; bestD = d; }
+      }
+      s[key] = best;
+    }
+  };
+  for (const s of segs) snapEnds(s, segs);
+
+  /* 6) 시간축 스무딩 + 짧은 벽 히스테리시스 */
+  const prev = S.walls || [];
+  const next = [];
+  const pendNext = new Map();
+  for (const s of segs){
+    const len = s.t1 - s.t0;
+    let m = null;
+    for (const p of prev){
+      if (p.fam !== s.fam) continue;
+      if (Math.abs(p.off - s.off) > 0.07) continue;
+      if (Math.min(p.t1, s.t1) - Math.max(p.t0, s.t0) <= -0.3) continue;
+      m = p; break;
+    }
+    if (m){
+      s.off = m.off*0.5 + s.off*0.5;
+      s.t0 = m.t0*0.35 + s.t0*0.65;
+      s.t1 = m.t1*0.35 + s.t1*0.65;
+      snapEnds(s, segs);
+    } else if (s.ts < 1500){
+      continue;                     // 자세가 잠깐 어긋난 프레임 몇 장으로는 벽을 만들지 않는다
+    } else if (len < 0.5){
+      const key = s.fam + ':' + Math.round(s.off/FBIN) + ':' + Math.round(s.t0/0.08) + ':' + Math.round(s.t1/0.08);
+      const c = (PEND.get(key) || 0) + 1;
+      pendNext.set(key, c);
+      if (c < 2) continue;          // 한 번만 본 짧은 벽은 아직 채택하지 않음
+    }
+    const x1 = s.fam === 0 ? s.t0*cs - s.off*sn : s.off*cs - s.t0*sn;
+    const z1 = s.fam === 0 ? s.t0*sn + s.off*cs : s.off*sn + s.t0*cs;
+    const x2 = s.fam === 0 ? s.t1*cs - s.off*sn : s.off*cs - s.t1*sn;
+    const z2 = s.fam === 0 ? s.t1*sn + s.off*cs : s.off*sn + s.t1*cs;
+    next.push({fam:s.fam, off:s.off, t0:s.t0, t1:s.t1, x1, z1, x2, z2, cnt:s.cnt});
+  }
+  PEND = pendNext;
+  S.walls = next;
+  S.wallVer++;
+}
+
+/* 자유공간은 걸어온 자리에서 벽을 건너지 않고 이어지는 영역만 남긴다.
+   (좁은 문 너머로 부채꼴이 새어 벽 바깥까지 흰색이 되던 문제) */
+let lastPrune = 0;
+function pruneFree(now){
+  if (!S.walls.length) return;
+  if (now - lastPrune < 900) return;
+  lastPrune = now;
+
+  const blocked = new Uint8Array(GRID*GRID);
+  for (const w of S.walls){
+    const L = Math.hypot(w.x2-w.x1, w.z2-w.z1);
+    const n = Math.max(2, Math.ceil(L/(CELL*0.5)));
+    for (let q=0; q<=n; q++){
+      const t = q/n;
+      const ci = Math.round((w.x1 + (w.x2-w.x1)*t)/CELL) + GC;
+      const cj = Math.round((w.z1 + (w.z2-w.z1)*t)/CELL) + GC;
+      for (let dj=-1; dj<=1; dj++){
+        for (let di=-1; di<=1; di++){
+          const ii = ci+di, jj = cj+dj;
+          if (ii>1 && jj>1 && ii<GRID-1 && jj<GRID-1) blocked[jj*GRID+ii] = 1;
+        }
+      }
+    }
+  }
+
+  const ci0 = Math.round(S.x/CELL) + GC, cj0 = Math.round(S.z/CELL) + GC;
+  if (ci0<2 || cj0<2 || ci0>=GRID-2 || cj0>=GRID-2) return;
+  const start = cj0*GRID + ci0;
+  if (gridState[start] !== 1 || blocked[start]) return;
+
+  const seen = new Uint8Array(GRID*GRID);
+  const queue = new Int32Array(GRID*GRID);
+  let head = 0, tail = 0, count = 0;
+  queue[tail++] = start; seen[start] = 1;
+  while (head < tail){
+    const idx = queue[head++];
+    count++;
+    const i = idx % GRID, j = (idx - i)/GRID;
+    const nb = [idx-1, idx+1, idx-GRID, idx+GRID];
+    for (let n2=0; n2<4; n2++){
+      const k = nb[n2];
+      if (k < 0 || k >= GRID*GRID || seen[k]) continue;
+      if (gridState[k] !== 1 || blocked[k]) continue;
+      if ((n2 === 0 && i === 0) || (n2 === 1 && i === GRID-1)) continue;
+      seen[k] = 1; queue[tail++] = k;
+    }
+  }
+  if (count < S.freeN*0.3) return;          // 발밑이 이상하면 건드리지 않는다
+
+  let removed = 0;
+  for (let idx=0; idx<GRID*GRID; idx++){
+    if (gridState[idx] === 1 && !seen[idx]){ gridState[idx] = 0; removed++; }
+  }
+  if (removed){ S.freeN -= removed; S.gridDirty = true; }
+}
+
+/* 미지 영역과 맞닿은 자유 셀의 변 (프런티어) */
+let frontier = [];
+function buildFrontier(){
+  frontier.length = 0;
+  for (let j=1; j<GRID-1; j++){
+    const row = j*GRID;
+    for (let i=1; i<GRID-1; i++){
+      if (gridState[row+i] !== 1) continue;
+      if (gridState[row+i-1] === 0) frontier.push(i, j, i, j+1);
+      if (gridState[row+i+1] === 0) frontier.push(i+1, j, i+1, j+1);
+      if (gridState[row-GRID+i] === 0) frontier.push(i, j, i+1, j);
+      if (gridState[row+GRID+i] === 0) frontier.push(i, j+1, i+1, j+1);
+    }
+  }
+}
+
+function nearWall(x, z, r){
+  for (const w of S.walls){
+    const vx = w.x2-w.x1, vz = w.z2-w.z1;
+    const L2 = vx*vx + vz*vz;
+    let t = L2 > 1e-9 ? ((x-w.x1)*vx + (z-w.z1)*vz)/L2 : 0;
+    t = clamp(t, 0, 1);
+    const px = w.x1 + vx*t, pz = w.z1 + vz*t;
+    if ((x-px)*(x-px) + (z-pz)*(z-pz) < r*r) return true;
+  }
+  return false;
 }
 
 /* ───────────────────────── 2D 평면도 ───────────────────────── */
@@ -909,14 +1295,13 @@ function renderMap(){
   }
   mctx.stroke();
 
-  // 셀 이미지
+  // 셀 이미지 — 자유공간만 흰색. 미지/벽 셀은 칠하지 않는다
   if (S.gridDirty){
-    buildWallMask();
+    buildFrontier();
     const d = cellImg.data;
     for (let i=0; i<GRID*GRID; i++){
       const o = i*4;
-      if (wallMask[i]){ d[o]=21; d[o+1]=23; d[o+2]=25; d[o+3]=255; }
-      else if (gridState[i] === 1){ d[o]=255; d[o+1]=255; d[o+2]=255; d[o+3]=255; }
+      if (gridState[i] === 1){ d[o]=255; d[o+1]=255; d[o+2]=255; d[o+3]=255; }
       else { d[o+3] = 0; }
     }
     cellCtx.putImageData(cellImg, 0, 0);
@@ -927,6 +1312,44 @@ function renderMap(){
   mctx.imageSmoothingEnabled = false;
   mctx.drawImage(cellCv, x0, y0, size, size);
   mctx.imageSmoothingEnabled = true;
+
+  // 프런티어 — 아직 모르는 영역과 맞닿은 변은 얇은 회색 점선
+  if (frontier.length){
+    mctx.save();
+    mctx.setLineDash([2,3]);
+    mctx.lineWidth = 1;
+    mctx.strokeStyle = 'rgba(150,142,122,.5)';
+    mctx.beginPath();
+    for (let q=0; q<frontier.length; q+=4){
+      const ax = (frontier[q]   - GC)*CELL;
+      const az = (frontier[q+1] - GC)*CELL;
+      const bx = (frontier[q+2] - GC)*CELL;
+      const bz = (frontier[q+3] - GC)*CELL;
+      if (S.walls.length && nearWall((ax+bx)/2, (az+bz)/2, 0.16)) continue;
+      mctx.moveTo(wx(ax), wy(az));
+      mctx.lineTo(wx(bx), wy(bz));
+    }
+    mctx.stroke();
+    mctx.restore();
+  }
+
+  // 벽 — 벽 점으로 피팅한 직선 세그먼트
+  if (S.walls.length){
+    mctx.lineCap = 'butt';
+    mctx.strokeStyle = '#15181b';
+    mctx.lineWidth = 3;
+    mctx.beginPath();
+    for (const w of S.walls){
+      mctx.moveTo(wx(w.x1), wy(w.z1));
+      mctx.lineTo(wx(w.x2), wy(w.z2));
+    }
+    mctx.stroke();
+    mctx.fillStyle = '#15181b';
+    for (const w of S.walls){
+      mctx.fillRect(wx(w.x1)-2.2, wy(w.z1)-2.2, 4.4, 4.4);
+      mctx.fillRect(wx(w.x2)-2.2, wy(w.z2)-2.2, 4.4, 4.4);
+    }
+  }
 
   // 시작점
   mctx.beginPath();
@@ -1014,6 +1437,8 @@ function tick(now){
   if (video.readyState >= 2){
     if (now - S.lastAnalyze > 72){ S.lastAnalyze = now; analyze(now); }
     if (now - S.lastStats > 220){ S.lastStats = now; updateStats(now); }
+    fitWalls(now);
+    pruneFree(now);
     if (now - S.lastMap > 110){ S.lastMap = now; renderMap(); }
     // 가속도 센서가 없을 때만: 광학 흐름으로 천천히 전진 보정
     if (!S.motion && A.hasPrev && Math.abs(A.flow) >= 1 && now - S.lastStepAt > 900){
@@ -1041,9 +1466,14 @@ function stopLoop(){ if (rafId){ cancelAnimationFrame(rafId); rafId = 0; } }
 /* ───────────────────────── 버튼 ───────────────────────── */
 function resetScan(){
   gridState.fill(0);
+  pMap.clear();
+  PEND.clear();
+  FIT.hist.fill(0);
   S.freeN = 0; S.wallN = 0; S.walked = 0; S.edges = 0;
   S.x = 0; S.z = 0;
   S.path = [[0,0]];
+  S.walls = []; S.wallVer++; S.points = 0;
+  frontier.length = 0;
   S.gridDirty = true;
   V.init = false; V.cx = 0; V.cz = 0;
   S.startedAt = performance.now();
@@ -1192,7 +1622,7 @@ function buildViewer(){
 
   VR.scene.fog = new T.Fog(0x080a0b, D*0.75 + Math.max(dx,dz), D*2.6 + Math.max(dx,dz)*2);
 
-  $('#vWalls').textContent = info.wallCount.toLocaleString('en-US') + ' WALL CELLS';
+  $('#vWalls').textContent = info.wallCount.toLocaleString('en-US') + (info.wallCount === 1 ? ' WALL' : ' WALLS');
   $('#viewEmpty').hidden = info.wallCount > 0 || S.path.length > 1;
 }
 
@@ -1206,60 +1636,34 @@ function buildStructure(){
     col.push(c1.r,c1.g,c1.b, c2.r,c2.g,c2.b);
   };
 
-  // 벽/경계 셀 수집
-  buildWallMask();
-  let minI=GRID, maxI=-1, minJ=GRID, maxJ=-1, wallCells=0;
-  const wallIdx = [];
-  for (let j=2; j<GRID-2; j++){
-    const row = j*GRID;
-    for (let i=2; i<GRID-2; i++){
-      if (wallMask[row+i]){
-        wallIdx.push(i,j);
-        wallCells++;
-        if (i<minI) minI=i; if (i>maxI) maxI=i;
-        if (j<minJ) minJ=j; if (j>maxJ) maxJ=j;
+  const fitPts = [];
+  let any = false, minX = 0, maxX = 0, minZ = 0, maxZ = 0;
+
+  // 벽 — 피팅된 직선 세그먼트를 그대로 세운다
+  for (const w of S.walls){
+    push(w.x1, 0, w.z1, w.x2, 0, w.z2, cBot, cBot);
+    push(w.x1, H_WALL, w.z1, w.x2, H_WALL, w.z2, cTop, cTop);
+    const len = Math.hypot(w.x2-w.x1, w.z2-w.z1);
+    const nPost = Math.max(1, Math.ceil(len));       // 1m 간격 수직선
+    for (let k=0; k<=nPost; k++){
+      const t = k/nPost;
+      const x = w.x1 + (w.x2-w.x1)*t, z = w.z1 + (w.z2-w.z1)*t;
+      if (k > 0 && k < nPost) push(x, 0, z, x, H_WALL, z, cBot, cTop);
+      if (k === 0 || k === nPost || k % 2 === 0) fitPts.push(new T.Vector3(x, 0, z), new T.Vector3(x, H_WALL, z));
+    }
+    for (const p of [[w.x1,w.z1],[w.x2,w.z2]]){
+      if (!any){ minX = maxX = p[0]; minZ = maxZ = p[1]; any = true; }
+      else {
+        if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minZ) minZ = p[1]; if (p[1] > maxZ) maxZ = p[1];
       }
     }
   }
-
-  const isFree = (i,j) => (i>=0 && j>=0 && i<GRID && j<GRID && gridState[j*GRID+i] === 1);
-  const verts = new Set();
-  const stride = wallIdx.length > 7000 ? 2 : 1;
-  const fitPts = [];
-  const pstep = Math.max(1, Math.floor(wallIdx.length/2/260));
-
-  for (let n=0; n<wallIdx.length; n+=2*stride){
-    const i = wallIdx[n], j = wallIdx[n+1];
-    if (n % (2*pstep*stride) === 0){
-      const px = (i-GC)*CELL + CELL/2, pz = (j-GC)*CELL + CELL/2;
-      fitPts.push(new T.Vector3(px, 0, pz), new T.Vector3(px, H_WALL, pz));
-    }
-    const x = (i-GC)*CELL, z = (j-GC)*CELL;
-    const edges = [];
-    if (isFree(i, j-1)) edges.push([x, z, x+CELL, z]);
-    if (isFree(i, j+1)) edges.push([x, z+CELL, x+CELL, z+CELL]);
-    if (isFree(i-1, j)) edges.push([x, z, x, z+CELL]);
-    if (isFree(i+1, j)) edges.push([x+CELL, z, x+CELL, z+CELL]);
-
-    for (const [ax,az,bx,bz] of edges){
-      push(ax,0,az, bx,0,bz, cBot, cBot);
-      push(ax,H_WALL,az, bx,H_WALL,bz, cTop, cTop);
-      const alongX = Math.abs(bz-az) < 1e-6;
-      let vx = 0, vz = 0, ok = false;
-      if (alongX){
-        const xm = ax + CELL/2, r = Math.round(xm);
-        if (Math.abs(xm - r) < 0.045){ vx = r; vz = az; ok = true; }
-      } else {
-        const zm = az + CELL/2, r = Math.round(zm);
-        if (Math.abs(zm - r) < 0.045){ vx = ax; vz = r; ok = true; }
-      }
-      if (ok){
-        const key = vx.toFixed(2)+','+vz.toFixed(2);
-        if (!verts.has(key)){
-          verts.add(key);
-          push(vx,0,vz, vx,H_WALL,vz, cBot, cTop);
-        }
-      }
+  for (const p of S.path){
+    if (!any){ minX = maxX = p[0]; minZ = maxZ = p[1]; any = true; }
+    else {
+      if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minZ) minZ = p[1]; if (p[1] > maxZ) maxZ = p[1];
     }
   }
 
@@ -1274,16 +1678,8 @@ function buildStructure(){
   }
 
   // 바닥 그리드
-  let fx0=-2, fx1=2, fz0=-2, fz1=2;
-  if (maxI >= 0){
-    fx0 = (minI-GC)*CELL - 1;
-    fx1 = (maxI+1-GC)*CELL + 1;
-    fz0 = (minJ-GC)*CELL - 1;
-    fz1 = (maxJ+1-GC)*CELL + 1;
-  } else {
-    const r = 3;
-    fx0 = -r; fx1 = r; fz0 = -r; fz1 = r;
-  }
+  const fx0 = any ? minX - 1 : -2, fx1 = any ? maxX + 1 : 2;
+  const fz0 = any ? minZ - 1 : -2, fz1 = any ? maxZ + 1 : 2;
   const fp = [], fc = [];
   const gcol = new T.Color(0x1b262b);
   const gx0 = Math.floor(fx0/0.5)*0.5, gx1 = Math.ceil(fx1/0.5)*0.5;
@@ -1323,12 +1719,12 @@ function buildStructure(){
   VR.scene.add(root);
   VR.root = root;
 
-  const cx = maxI >= 0 ? ((minI+maxI)/2 - GC)*CELL : 0;
-  const cz = maxJ >= 0 ? ((minJ+maxJ)/2 - GC)*CELL : 0;
-  const dx = maxI >= 0 ? (maxI-minI+1)*CELL : 4;
-  const dz = maxJ >= 0 ? (maxJ-minJ+1)*CELL : 4;
+  const cx = any ? (minX+maxX)/2 : 0;
+  const cz = any ? (minZ+maxZ)/2 : 0;
+  const dx = any ? Math.max(maxX-minX, 1.2) : 4;
+  const dz = any ? Math.max(maxZ-minZ, 1.2) : 4;
 
-  return {cx, cz, dx, dz, size:Math.max(dx,dz,2), wallCount:wallCells, fitPts};
+  return {cx, cz, dx, dz, size:Math.max(dx,dz,2), wallCount:S.walls.length, fitPts};
 }
 
 function vLoop(){
@@ -1351,6 +1747,13 @@ window.addEventListener('resize', () => {
 
 /* 초기 레이아웃 */
 layout();
+
+/* 검증용 읽기 전용 훅 (상태를 바꾸지 않는다) */
+window.__roomify = () => ({
+  x:S.x, z:S.z, yaw:S.yaw, pitch:S.pitch,
+  walls:S.walls.map(w => [ +w.x1.toFixed(3), +w.z1.toFixed(3), +w.x2.toFixed(3), +w.z2.toFixed(3) ]),
+  pts:S.points, cells:S.freeN + S.wallN, free:S.freeN, walked:S.walked,
+});
 const ro = new ResizeObserver(() => { if (S.mode !== 'viewer') layout(); });
 ro.observe($('#stage'));
 ro.observe($('#mapWrap'));
