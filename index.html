@@ -884,9 +884,6 @@ function carve(now){
   }
 
 
-  if (window.__cz){ let md=0; for(let k=0;k<N;k++) if(det[k]){ const dd=Math.hypot(pxs[k]-S.x,pzs[k]-S.z); if(dd>md)md=dd; }
-    window.__cz.push([+S.z.toFixed(2), +video.currentTime.toFixed(2), +md.toFixed(2)]); }
-
   for (let k=0; k<N; k++){
     if (det[k]){
       const vx = pxs[k] - S.x, vz = pzs[k] - S.z;
@@ -1150,7 +1147,40 @@ function fitWalls(now){
     next.push({fam:s.fam, off:s.off, t0:s.t0, t1:s.t1, x1, z1, x2, z2, cnt:s.cnt});
   }
   PEND = pendNext;
-  S.walls = next;
+
+  /* 마지막 확인: 두 수직 벽이 맞닿는 안쪽 구간은 벽이 아니라 '열린 곳'(문/복도 입구) */
+  const worldSeg = (s, t0, t1) => {
+    const x1 = s.fam === 0 ? t0*cs - s.off*sn : s.off*cs - t0*sn;
+    const z1 = s.fam === 0 ? t0*sn + s.off*cs : s.off*sn + t0*cs;
+    const x2 = s.fam === 0 ? t1*cs - s.off*sn : s.off*cs - t1*sn;
+    const z2 = s.fam === 0 ? t1*sn + s.off*cs : s.off*sn + t1*cs;
+    return {fam:s.fam, off:s.off, t0, t1, x1, z1, x2, z2, cnt:s.cnt};
+  };
+  const final = [];
+  for (const s of next){
+    const cuts = [];
+    for (const o of next){
+      if (o.fam === s.fam) continue;
+      if (Math.abs(o.t0 - s.off) < 0.18) cuts.push(o.off);
+      if (Math.abs(o.t1 - s.off) < 0.18) cuts.push(o.off);
+    }
+    cuts.sort((p,q)=>p-q);
+    const holes = [];
+    for (let q=1; q<cuts.length; q++){
+      const a0 = cuts[q-1], b0 = cuts[q];
+      if (a0 <= s.t0 + 0.2 || b0 >= s.t1 - 0.2) continue;
+      if (b0 - a0 < 0.4 || b0 - a0 > 2.0) continue;
+      holes.push([a0, b0]);
+    }
+    if (!holes.length){ final.push(s); continue; }
+    let cur = s.t0;
+    for (const [h0, h1] of holes){
+      if (h0 - cur >= MIN_SEG) final.push(worldSeg(s, cur, h0));
+      cur = Math.max(cur, h1);
+    }
+    if (s.t1 - cur >= MIN_SEG) final.push(worldSeg(s, cur, s.t1));
+  }
+  S.walls = final;
   S.wallVer++;
 }
 
