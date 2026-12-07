@@ -1,68 +1,63 @@
-# roomify — 실시간 3D 공간 캡처 + 스캔 불러오기 (웹앱)
+# roomify — 순수 3D 구조 스캐너 (웹앱)
 
-아이폰 사파리에서 여는 웹앱. 두 가지 모드가 있다.
+카메라로 공간을 비추며 걸으면 **벽과 모서리를 읽어 실시간 메쉬와 2D 평면도를 쌓고**,
+그 구조를 **3D 와이어프레임**으로 돌려보는 단일 HTML 앱. 사진은 저장하지 않는다.
 
-1. **촬영** — 카메라로 방을 한 바퀴 도는 동안 프레임을 360° equirect 파노라마에 실시간으로 투영해 칠하고,
-   그 파노라마를 WebGL 구에 입혀 폰을 기울이거나 손가락으로 둘러본다.
-2. **스캔 불러오기** — Polycam·RTAB-Map 같은 네이티브 SLAM 스캐너 앱에서 내보낸 **PLY / OBJ / GLB** 파일을
-   파일 앱에서 골라 three.js 뷰어로 돌려본다. (앱 스토어 결제·서버 없이 0원 노선)
+- 파일: `index.html` (인라인 CSS/JS) + `vendor/` (three.js r160, 3D 뷰어용)
+- 배포: **https://tj-jiub.github.io/roomify/?v=4** (GitHub Pages · `main` 루트) — 상세 `DEPLOY.md`
+- 실기기: 아이폰 사파리 세로 화면 기준(`100dvh`). `?v=4`로 캐시 구분.
 
-- 파일: `index.html` (기존 촬영 앱, 인라인 CSS/JS·raw WebGL) + `vendor/` (three.js r160 벤더링)
-- 배포됨: **https://tj-jiub.github.io/roomify/** (GitHub Pages, `main` 루트) — 상세는 `DEPLOY.md`
+## 화면
 
-## 구조
-
-| 영역 | 설명 |
+| 화면 | 내용 |
 | --- | --- |
-| 인트로 | 다크 톤, "촬영 시작"(주) + "스캔 불러오기"(보조). 촬영은 카메라·모션 권한을 같은 탭 핸들러에서 요청 |
-| 스캔 | `<video>` 전체 화면 프리뷰 + 진행률 링 + 모노 라벨 + 우상단 실시간 미니 3D 프리뷰 |
-| 뷰어 | 전체 화면 WebGL 구(반지름 10, 내부에서 봄), 드래그·핀치·자이로, 다시 찍기/이미지 저장/안내 |
-| 폴백 | 모션 거부·미지원 → 수동 모드(30°씩 12컷) / 카메라 거부 → 안내 + 재시도 |
-| 임포트 뷰어 | 파일 선택(또는 데스크톱 드래그&드롭) → 로딩 % → three.js 씬. 좌상단 파일명·삼각형·버텍스, 우상단 다른 파일/닫기, 하단 "안에서 보기" |
+| 인트로 | "스캔 시작" 버튼 하나. 탭 핸들러 안에서 후면 카메라(`facingMode: environment`)와 `DeviceOrientationEvent`·`DeviceMotionEvent` 권한을 함께 요청 |
+| 스캔 | 위 55% 라이브 카메라(`playsinline muted autoplay`) + 실시간 메쉬 캔버스, 아래 45% 종이색(`#f2efe6`) 평면도 |
+| 3D | 누적된 평면도 벽 + 바닥 그리드 + 이동 경로. 드래그 회전·핀치 줌, "다시 스캔"으로 복귀 |
 
-## 스캔 불러오기 모드
+- 상단: `SCAN` 상태·경과 시간, `MESH ON/OFF`, `RESET`, `3D VIEW`
+- 하단: `WALKED` · `CELLS` · `EDGES`, `1 m` 축척, 빨간 위치/방향 화살표, 시야 부채꼴
 
-- **포맷**: `.ply`(ASCII/Binary LE, 버텍스 컬러, 면 없으면 포인트 클라우드로 표시), `.obj`(지오메트리만, MTL 제외),
-  `.glb`(머티리얼/텍스처 포함). 그 외는 "지원하지 않는 형식이에요 — PLY·OBJ·GLB로 내보내 주세요"
-- 파일 입력은 `accept=".ply,.obj,.glb,application/octet-stream,*/*"`. iOS 파일 앱이 확장자를 모르는 파일을
-  회색으로 막는 경우가 있어 `*/*`를 함께 넣고, 확장자 검사는 JS에서 한다. input은 `display:none` 대신
-  화면 밖 1px(`.file-hidden`)로 둔다(iOS의 프로그램 클릭 호환).
-- **의존성**: `vendor/three.module.js`(r160) + `GLTFLoader`·`OBJLoader`·`PLYLoader`·`OrbitControls`·`BufferGeometryUtils`.
-  `index.html`의 importmap이 `three` → `./vendor/three.module.js`. CDN 없음(MIT 라이선스 헤더 유지).
-- **카메라**: 로드 후 bounding sphere 기준 자동 맞춤. 세로 화면에서는 가로 화각이 좁으므로
-  `min(세로, 가로)` 화각으로 거리 계산. `minDistance = 반지름×0.008`이라 메시 안쪽까지 들어갈 수 있다.
-- **조작**: 한 손가락 회전, 두 손가락 확대/이동(OrbitControls `TOUCH.ROTATE` / `DOLLY_PAN`).
-- **표시**: 80MB 초과 파일은 경고 시트 후 계속/취소. 로딩 %는 FileReader 진행률(읽기 82%까지) → PARSING → FITTING.
-  손상 파일(좌표 NaN·빈 지오메트리)은 한국어 토스트 후 인트로로 복귀.
+## 처리 방식
 
-## 핵심 수식 (촬영 모드)
+**엣지/메쉬 (카메라)**
+- 프레임마다 `<video>`를 160px 오프스크린 캔버스(세로 영상은 120×160)로 축소해 grayscale → Sobel.
+  카메라 영상은 저장하지 않고 이 저해상도 버퍼에서만 분석한다.
+- 오버레이 4겹: ① 강한 엣지의 짧은 스티플(수직/수평 방향) ② 8px 셀 삼각 패치 ③ 1px 이상 이어진
+  수직·수평 구조선(문틀·바닥선) ④ 저대비 표면의 성긴 점망. 색은 화면 행 기준 깊이 힌트
+  (가까운 아래 = mint → 먼 위 = magenta). 밝은 영상 위에서도 읽히도록 어두운 밑선을 깐다.
 
-- equirect 캔버스 2048×1024. 픽셀 → `lon = x/W*360`, `lat = (0.5 - y/H)*180`
-- 프레임 yaw/pitch `y0/p0`에 대해 `dl = wrap180(lon-y0)`, `dp = lat-p0`
-- `u = 0.5 + tan(dl)/(2·tan(HFOV/2))`, `v = 0.5 - tan(dp)/(2·tan(VFOV/2))`
-- 프레임 화각은 긴 변 기준 `LONG_FOV = 62°` 하나로 계산: `focal = max(w,h)/2 / tan(31°)`,
-  `HFOV = 2·atan((w/2)/focal)`, `VFOV = 2·atan((h/2)/focal)` → 세로/가로 프레임 모두 자동 처리
-- `|u-0.5|≤0.5`, `|v-0.5|≤0.5`인 픽셀만 샘플. 후면 카메라라 미러링 없음
-- 프레임이 겹치면 나중 프레임이 덮어쓴다(페더링 미구현)
+**평면도 (점유 격자)**
+- 방향: `DeviceOrientationEvent`의 compass heading(없으면 alpha, 없으면 광학 흐름).
+- 이동: `DeviceMotionEvent` 가속도 크기 편차 피크(≥2.6 m/s², 270ms 간격) → 보폭 0.62m.
+  가속도 센서가 아예 없으면 광학 흐름으로 0.32 m/s 천천히 전진.
+- 광학 흐름: 중앙 밴드의 프레임 간 수평 시프트(−8..8px) → 자이로가 없을 때 방향 대체.
+- 전방 프레임을 44열로 나눠 열별로 바닥-벽 접합선(수평 엣지)을 찾고
+  `d = 카메라높이(1.34m)·f / (row − horizon)`로 거리 추정. 중앙값 스무딩 후 그 거리까지 자유 공간을 채운다.
+- 격자 0.08m · 256×256(±10m). 자유 공간 경계를 2칸 두께 검은 벽 픽셀로 그려 평면도가 된다.
+- `RESET`은 격자·경로·통계를 비우고 시작점으로 되돌린다.
 
-## 검증한 것 / 안 한 것
+**3D 뷰어**
+- 자유 공간 경계 셀을 2.45m 높이의 벽으로 세우고 1m 간격 수직선을 더한 와이어프레임(텍스처 없음).
+- 바닥 0.5m 그리드, 이동 경로(주황), 시작점 링. 구조 크기에 맞춰 카메라를 자동 피팅하고
+  `OrbitControls`로 회전·확대. 구조가 없으면 안내 문구.
 
-검증(Chromium + 가짜 카메라, Playwright — `tests/import_verify.py`, `tests/verify_v2_scan.py`):
-- 기존 촬영: 인트로 → 수동 모드 12컷 → 뷰어 → 저장 모달 → 다시 찍기, 콘솔 에러 0
-- 임포트: PLY(버텍스 컬러 방) / OBJ 큐브 / GLB 큐브 / 포인트 클라우드 6만 점 / 97,200삼각형 PLY 로드·렌더,
-  ASCII PLY / 97,200삼각형 PLY, 드래그 회전·휠 줌·**두 손가락 핀치**(CDP 터치)·드래그&드롭·"안에서 보기",
-  미지원 확장자·80MB 경고·손상 파일 안내. **18/18 PASS**
-- 샘플: `samples/` (`tests/make_samples.py`로 생성, 전부 합성). 배포본에는 `room.ply`·`cube.obj`·`cube.glb`만 올라간다
-- 배포본 실서버(Chrome, https://tj-jiub.github.io/roomify/?v=2)에서 PLY·GLB 로드와 미지원 형식 안내까지 확인, JS 에러 0
-- 스크린샷: `screenshots/` (10~19 임포트, `v2-scan/` 촬영 회귀)
+## 한계
 
-미검증 (아이폰 실기기 필요):
-- iOS Safari 파일 앱에서 `.ply`/`.obj`가 선택 가능한지(accept 필터), 큰 파일에서의 메모리 한계
-- 실제 Polycam/RTAB-Map export 파일의 좌표 스케일·축·텍스처
-- 실제 카메라 프레임 방향과 자이로 추적(기존 촬영 모드와 동일)
+- 실제 SLAM·거리 측정이 아니라 **단안 근사**다. 걸음 수·보폭·heading 오차가 누적되고,
+  바닥 접합선이 약한 곳(카펫·유리·어두운 곳)에서는 평면도가 덜 채워진다.
+- iOS는 권한을 매번 물을 수 있고, 자이로가 없으면 흐름 추정만으로 동작한다.
+- 데스크톱 크롬은 카메라·모션 센서가 없어 흐름 기반으로만 움직인다.
 
-## 조정 포인트
+## 검증
 
-- 프레임 화각이 다르게 느껴지면 `LONG_FOV` 값(62°)을 조정
-- 캡처 간격/최대 프레임: `STEP_DEG=10`, `MIN_FRAME_GAP=150`, `MAX_FRAMES=60`
-- 임포트 경고 기준: `SOFT_MAX = 80MB`, 포인트 크기: `반지름×0.0035`
+```bash
+python3 -m http.server 8123 --directory apps/roomify
+python3 apps/roomify/tests/verify_v4.py        # 인트로→스캔→3D, 콘솔 에러 0, screenshots/v4/
+python3 apps/roomify/tests/verify_v4_edges.py  # 작은 화면·카메라 거부
+```
+
+- `tests/corridor.y4m` — PIL로 만든 합성 코리도르 영상(360×480, 12fps, 10s).
+  Chromium `--use-file-for-fake-video-capture`로 카메라 입력처럼 재생해 실제 장면에서의
+  엣지·평면도 동작을 확인한다. 생성: `tests/make_corridor_video.py`
+- 스크린샷: `screenshots/v4/`
